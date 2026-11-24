@@ -17,10 +17,13 @@ public record PulseProperties(
         Mail mail,
         RateLimit rateLimit,
         Monitoring monitoring,
-        Retention retention) {
+        Retention retention,
+        Abuse abuse,
+        List<String> platformAdminEmails) {
 
     public record Security(String jwtSecret, Duration accessTokenTtl, Duration refreshTokenTtl,
-                           boolean cookieSecure, String encryptionKey) {}
+                           boolean cookieSecure, String encryptionKey,
+                           String encryptionKeyPrevious) {}
 
     public record OAuth(String googleClientId, String googleClientSecret,
                         String githubClientId, String githubClientSecret) {}
@@ -34,6 +37,15 @@ public record PulseProperties(
                              int schedulerBatchSize) {}
 
     public record Retention(int rawDays) {}
+
+    /** Platform-wide abuse and overload limits (on top of per-plan limits). */
+    public record Abuse(int maxMonitorsPerUser, int maxActiveMonitorsGlobal, int maxMonitorsPerDestinationPerOrg,
+                        int destinationRequestsPerMinute, int maxExecutionQueueDepth) {}
+
+    public boolean isPlatformAdmin(String email) {
+        return email != null && platformAdminEmails != null
+                && platformAdminEmails.stream().anyMatch(a -> a.trim().equalsIgnoreCase(email));
+    }
 
     public boolean hasRole(String role) {
         return roles.contains(role);

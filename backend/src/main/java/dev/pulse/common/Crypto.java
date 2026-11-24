@@ -25,6 +25,8 @@ public class Crypto {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final byte VERSION = 1;
     private final SecretKeySpec key;
+    /** Older keys accepted for decryption only, so ENCRYPTION_KEY can be rotated without downtime. */
+    private final java.util.List<SecretKeySpec> previousKeys = new java.util.ArrayList<>();
 
     public Crypto(PulseProperties props) {
         String configured = props.security().encryptionKey();
@@ -39,6 +41,24 @@ public class Crypto {
             if (raw.length != 32) throw new IllegalStateException("ENCRYPTION_KEY must be 32 bytes, base64-encoded");
         }
         this.key = new SecretKeySpec(raw, "AES");
+        String prev = props.security().encryptionKeyPrevious();
+        if (prev != null && !prev.isBlank()) {
+            for (String k : prev.split(",")) {
+                byte[] b = Base64.getDecoder().decode(k.trim());
+                if (b.length != 32) throw new IllegalStateException("ENCRYPTION_KEY_PREVIOUS entries must be 32 bytes");
+                previousKeys.add(new SecretKeySpec(b, "AES"));
+            }
+        }
+    }
+
+    /** True if the blob was encrypted with the current key (false means: re-encrypt during rotation). */
+    public boolean isCurrentKey(byte[] blob) {
+        try {
+            decryptWith(key, blob);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public byte[] encrypt(String plaintext) {
@@ -56,6 +76,21 @@ public class Crypto {
 
     public String decrypt(byte[] blob) {
         try {
+            return decryptWith(key, blob);
+        } catch (Exception first) {
+            for (SecretKeySpec k : previousKeys) {
+                try {
+                    return decryptWith(k, blob);
+                } catch (Exception ignored) {
+                    // try the next key
+                }
+            }
+            throw new IllegalStateException("Decryption failed", first);
+        }
+    }
+
+    private static String decryptWith(SecretKeySpec key, byte[] blob) throws Exception {
+        {
             ByteBuffer buf = ByteBuffer.wrap(blob);
             if (buf.get() != VERSION) throw new IllegalStateException("Unknown ciphertext version");
             byte[] iv = new byte[12];
@@ -65,8 +100,6 @@ public class Crypto {
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, iv));
             return new String(c.doFinal(ct), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            throw new IllegalStateException("Decryption failed", e);
         }
     }
 

@@ -20,4 +20,10 @@ public class Organization {
     private Plan plan = Plan.FREE;
     private Instant createdAt = Instant.now();
     private Instant updatedAt = Instant.now();
+    private Instant suspendedAt;
+    private String suspensionReason;
+
+    public boolean isSuspended() {
+        return suspendedAt != null;
+    }
 }

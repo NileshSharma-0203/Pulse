@@ -33,15 +33,25 @@ public class OAuthLoginHandler implements AuthenticationSuccessHandler {
     private final AuthController authController;
     private final PulseProperties props;
     private final TransactionTemplate tx;
+    private final AuthRepositories.RefreshTokenRepository refreshTokens;
+    private final SessionGuard sessionGuard;
+    private final MfaService mfa;
+    private final dev.pulse.audit.AuditService audit;
 
     public OAuthLoginHandler(UserRepository users, OAuthIdentityRepository identities, AuthService auth,
-                             AuthController authController, PulseProperties props, TransactionTemplate tx) {
+                             AuthController authController, PulseProperties props, TransactionTemplate tx,
+                             AuthRepositories.RefreshTokenRepository refreshTokens, SessionGuard sessionGuard,
+                             @org.springframework.context.annotation.Lazy MfaService mfa, dev.pulse.audit.AuditService audit) {
         this.users = users;
         this.identities = identities;
         this.auth = auth;
         this.authController = authController;
         this.props = props;
         this.tx = tx;
+        this.refreshTokens = refreshTokens;
+        this.sessionGuard = sessionGuard;
+        this.mfa = mfa;
+        this.audit = audit;
     }
 
     record Profile(String provider, String providerId, String email, boolean emailVerified, String name, String avatar) {}
@@ -66,7 +76,8 @@ public class OAuthLoginHandler implements AuthenticationSuccessHandler {
             res.sendRedirect(props.publicBaseUrl() + "/login?error=oauth_email_unverified");
             return;
         }
-        AuthService.Session session = tx.execute(s -> {
+        record Outcome(AuthService.Session session, String mfaToken, boolean suspended) {}
+        Outcome outcome = tx.execute(s -> {
             User user = identities.findByProviderAndProviderUserId(p.provider(), p.providerId())
                     .flatMap(i -> users.findById(i.getUserId()))
                     .orElseGet(() -> {
@@ -77,6 +88,15 @@ public class OAuthLoginHandler implements AuthenticationSuccessHandler {
                             n.setAvatarUrl(p.avatar());
                             return users.save(n);
                         });
+                        if (!u.isEmailVerified() && u.getPasswordHash() != null) {
+                            // Pre-account-takeover defence: someone may have registered this address with
+                            // a password without ever proving they own the inbox. The provider has now
+                            // proven ownership, so that unverified password must not keep working.
+                            u.setPasswordHash(null);
+                            refreshTokens.revokeAllForUser(u.getId());
+                            sessionGuard.revokeAll(u.getId());
+                            audit.recordForUser(null, u.getId(), "user.unverified_password_cleared", Map.of("provider", p.provider()));
+                        }
                         u.setEmailVerified(true);
                         OAuthIdentity id = new OAuthIdentity();
                         id.setUserId(u.getId());
@@ -85,11 +105,22 @@ public class OAuthLoginHandler implements AuthenticationSuccessHandler {
                         identities.save(id);
                         return u;
                     });
-            return auth.startSession(user, req.getRemoteAddr(), req.getHeader(HttpHeaders.USER_AGENT), p.provider());
+            if (user.isSuspended()) return new Outcome(null, null, true);
+            if (user.isTotpEnabled()) return new Outcome(null, mfa.createChallenge(user.getId()), false);
+            return new Outcome(auth.startSession(user, req.getRemoteAddr(), req.getHeader(HttpHeaders.USER_AGENT), p.provider()), null, false);
         });
         var httpSession = req.getSession(false);
         if (httpSession != null) httpSession.invalidate();
-        authController.setRefreshCookie(res, session.refreshToken(), props.security().refreshTokenTtl());
+        if (outcome.suspended()) {
+            res.sendRedirect(props.publicBaseUrl() + "/login?error=suspended");
+            return;
+        }
+        if (outcome.mfaToken() != null) {
+            // Token travels in the URL fragment so it never reaches server logs or Referer headers.
+            res.sendRedirect(props.publicBaseUrl() + "/login#mfa=" + outcome.mfaToken());
+            return;
+        }
+        authController.setRefreshCookie(res, outcome.session().refreshToken(), props.security().refreshTokenTtl());
         res.sendRedirect(props.publicBaseUrl() + "/auth/callback");
     }
 

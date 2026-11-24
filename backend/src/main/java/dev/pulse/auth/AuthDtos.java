@@ -28,14 +28,34 @@ public final class AuthDtos {
     public record UpdateProfileRequest(@NotBlank @Size(max = 200) String fullName) {}
 
     public record UserResponse(UUID id, String email, String fullName, String avatarUrl, boolean emailVerified,
-                               boolean hasPassword, Instant createdAt) {
+                               boolean hasPassword, boolean twoFactorEnabled, Instant createdAt) {
         public static UserResponse of(User u) {
             return new UserResponse(u.getId(), u.getEmail(), u.getFullName(), u.getAvatarUrl(), u.isEmailVerified(),
-                    u.getPasswordHash() != null, u.getCreatedAt());
+                    u.getPasswordHash() != null, u.isTotpEnabled(), u.getCreatedAt());
         }
     }
 
-    public record AuthResponse(String accessToken, long expiresIn, UserResponse user) {}
+    /**
+     * Either a session (accessToken + user) or, when two-factor authentication is enabled, a
+     * challenge ({@code mfaRequired=true}, {@code mfaToken}) to be completed at /auth/mfa/verify.
+     */
+    public record AuthResponse(String accessToken, long expiresIn, UserResponse user, boolean mfaRequired, String mfaToken) {
+        public static AuthResponse session(String accessToken, long expiresIn, UserResponse user) {
+            return new AuthResponse(accessToken, expiresIn, user, false, null);
+        }
+
+        public static AuthResponse challenge(String mfaToken) {
+            return new AuthResponse(null, 0, null, true, mfaToken);
+        }
+    }
+
+    public record MfaVerifyRequest(@NotBlank String mfaToken, String code, String recoveryCode) {}
+
+    public record MfaCodeRequest(String code, String recoveryCode, String password) {}
+
+    public record MfaSetupResponse(String secret, String otpauthUri) {}
+
+    public record RecoveryCodesResponse(java.util.List<String> recoveryCodes) {}
 
     public record MessageResponse(String message) {}
 }

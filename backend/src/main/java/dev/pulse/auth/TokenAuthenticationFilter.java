@@ -33,14 +33,16 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
     private final RateLimiter rateLimiter;
     private final PulseProperties props;
     private final ObjectMapper mapper;
+    private final SessionGuard sessions;
 
     public TokenAuthenticationFilter(JwtService jwt, ApiKeyService apiKeys, RateLimiter rateLimiter,
-                                     PulseProperties props, ObjectMapper mapper) {
+                                     PulseProperties props, ObjectMapper mapper, SessionGuard sessions) {
         this.jwt = jwt;
         this.apiKeys = apiKeys;
         this.rateLimiter = rateLimiter;
         this.props = props;
         this.mapper = mapper;
+        this.sessions = sessions;
     }
 
     @Override
@@ -50,6 +52,10 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
         if (header != null && header.regionMatches(true, 0, "Bearer ", 0, 7)) {
             String token = header.substring(7).trim();
             Optional<PulsePrincipal> principal = token.startsWith("pulse_") ? apiKeys.authenticate(token) : jwt.parse(token);
+            if (principal.isPresent() && !principal.get().isApiKey()
+                    && !sessions.accepts(principal.get().userId(), principal.get().issuedAt())) {
+                principal = Optional.empty(); // revoked, suspended or deleted user
+            }
             if (principal.isPresent()) {
                 PulsePrincipal p = principal.get();
                 String bucket = p.isApiKey() ? "api-key:" + p.apiKeyId() : "user:" + p.userId();

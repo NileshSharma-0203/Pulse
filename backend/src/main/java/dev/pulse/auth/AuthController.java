@@ -41,7 +41,7 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest req, HttpServletRequest http, HttpServletResponse res) {
         var session = auth.login(req, http.getRemoteAddr(), http.getHeader(HttpHeaders.USER_AGENT));
-        setRefreshCookie(res, session.refreshToken(), props.security().refreshTokenTtl());
+        if (session.refreshToken() != null) setRefreshCookie(res, session.refreshToken(), props.security().refreshTokenTtl());
         return session.body();
     }
 

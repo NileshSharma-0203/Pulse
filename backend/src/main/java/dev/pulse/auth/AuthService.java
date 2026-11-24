@@ -34,10 +34,13 @@ public class AuthService {
     private final RateLimiter rateLimiter;
     private final AuditService audit;
     private final PulseProperties props;
+    private final SessionGuard sessionGuard;
+    private MfaService mfa;
 
     public AuthService(UserRepository users, RefreshTokenRepository refreshTokens, UserTokenRepository userTokens,
                        OrganizationRepository orgs, MemberRepository members, PasswordEncoder encoder, JwtService jwt,
-                       MailService mail, RateLimiter rateLimiter, AuditService audit, PulseProperties props) {
+                       MailService mail, RateLimiter rateLimiter, AuditService audit, PulseProperties props,
+                       SessionGuard sessionGuard) {
         this.users = users;
         this.refreshTokens = refreshTokens;
         this.userTokens = userTokens;
@@ -49,7 +52,13 @@ public class AuthService {
         this.rateLimiter = rateLimiter;
         this.audit = audit;
         this.props = props;
+        this.sessionGuard = sessionGuard;
         this.dummyHash = encoder.encode("timing-equalizer-" + UUID.randomUUID());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setMfa(@org.springframework.context.annotation.Lazy MfaService mfa) {
+        this.mfa = mfa;
     }
 
     /** Issued tokens: the access JWT for the response body and the opaque refresh token for the cookie. */
@@ -146,6 +155,12 @@ public class AuthService {
         if (!u.isEmailVerified()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "email_not_verified", "Please verify your email address first");
         }
+        if (u.isSuspended()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "account_suspended", "This account has been suspended");
+        }
+        if (u.isTotpEnabled()) {
+            return new Session(AuthResponse.challenge(mfa.createChallenge(u.getId())), null);
+        }
         return startSession(u, ip, userAgent, "password");
     }
 
@@ -155,7 +170,7 @@ public class AuthService {
         users.save(u);
         String refresh = createRefreshToken(u.getId(), UUID.randomUUID(), ip, userAgent);
         audit.recordForUser(null, u.getId(), "user.login", Map.of("method", method));
-        return new Session(new AuthResponse(jwt.issueAccessToken(u.getId(), u.getEmail()), jwt.accessTokenTtlSeconds(),
+        return new Session(AuthResponse.session(jwt.issueAccessToken(u.getId(), u.getEmail()), jwt.accessTokenTtlSeconds(),
                 UserResponse.of(u)), refresh);
     }
 
@@ -193,8 +208,12 @@ public class AuthService {
         }
         rt.setRotatedAt(now);
         User u = users.findById(rt.getUserId()).orElseThrow(() -> ApiException.unauthorized("Invalid session"));
+        if (u.isSuspended()) {
+            refreshTokens.revokeFamily(rt.getFamilyId());
+            throw ApiException.unauthorized("Account suspended");
+        }
         String next = createRefreshToken(u.getId(), rt.getFamilyId(), ip, userAgent);
-        return new Session(new AuthResponse(jwt.issueAccessToken(u.getId(), u.getEmail()), jwt.accessTokenTtlSeconds(),
+        return new Session(AuthResponse.session(jwt.issueAccessToken(u.getId(), u.getEmail()), jwt.accessTokenTtlSeconds(),
                 UserResponse.of(u)), next);
     }
 
@@ -207,6 +226,7 @@ public class AuthService {
     @Transactional
     public void logoutEverywhere(UUID userId) {
         refreshTokens.revokeAllForUser(userId);
+        sessionGuard.revokeAll(userId);
     }
 
     // ───────────── Password reset ─────────────
@@ -232,6 +252,8 @@ public class AuthService {
         u.setEmailVerified(true); // possession of the inbox is proven
         u.setUpdatedAt(Instant.now());
         refreshTokens.revokeAllForUser(u.getId());
+        users.flush();
+        sessionGuard.revokeAll(u.getId());
         audit.recordForUser(null, u.getId(), "user.password_reset", Map.of());
         return new MessageResponse("Password updated. Please sign in.");
     }
@@ -245,6 +267,8 @@ public class AuthService {
         u.setPasswordHash(encoder.encode(req.newPassword()));
         u.setUpdatedAt(Instant.now());
         refreshTokens.revokeAllForUser(userId);
+        users.flush();
+        sessionGuard.revokeAll(userId);
         audit.recordForUser(null, userId, "user.password_changed", Map.of());
     }
 
@@ -279,5 +303,6 @@ public class AuthService {
         }
         audit.recordForUser(null, userId, "user.deleted", Map.of());
         users.deleteById(userId);
+        sessionGuard.invalidate(userId);
     }
 }

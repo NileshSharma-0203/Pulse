@@ -20,4 +20,19 @@ public class User {
     private Instant createdAt = Instant.now();
     private Instant updatedAt = Instant.now();
     private Instant lastLoginAt;
+    /** Access tokens issued before this instant are rejected (logout-all, password change, suspension). */
+    private Instant sessionsValidAfter = Instant.EPOCH;
+    private Instant suspendedAt;
+    private String suspensionReason;
+    private byte[] totpSecretEncrypted;
+    private Instant totpEnabledAt;
+    private Long totpLastUsedStep;
+
+    public boolean isSuspended() {
+        return suspendedAt != null;
+    }
+
+    public boolean isTotpEnabled() {
+        return totpEnabledAt != null;
+    }
 }

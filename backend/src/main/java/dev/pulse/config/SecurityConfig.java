@@ -41,7 +41,8 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, JwtService jwt, ApiKeyService apiKeys, RateLimiter rateLimiter,
                                     PulseProperties props, ObjectMapper mapper, OAuthLoginHandler oauthHandler,
-                                    OAuthLoginHandler.GitHubAwareUserService oauthUserService) throws Exception {
+                                    OAuthLoginHandler.GitHubAwareUserService oauthUserService,
+                                    dev.pulse.auth.SessionGuard sessions) throws Exception {
         http
             .csrf(c -> c.disable()) // Bearer tokens are not ambient; cookie endpoints require X-Pulse-Client (see AuthController)
             .cors(c -> c.configurationSource(cors(props)))
@@ -57,7 +58,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/docs/**", "/api/swagger-ui/**", "/api/v1/openapi.json/**", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh",
                         "/api/v1/auth/logout", "/api/v1/auth/verify-email", "/api/v1/auth/resend-verification",
-                        "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password").permitAll()
+                        "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/mfa/verify").permitAll()
                 .requestMatchers("/api/v1/auth/oauth/**", "/api/v1/auth/providers").permitAll()
                 .requestMatchers("/api/v1/public/**").permitAll()
                 .requestMatchers("/api/v1/heartbeat/**").permitAll()
@@ -69,7 +70,7 @@ public class SecurityConfig {
                 mapper.writeValue(res.getOutputStream(), new ErrorResponse("unauthorized", "Authentication required",
                         MDC.get(RequestIdFilter.MDC_KEY), Instant.now(), null));
             }))
-            .addFilterBefore(new TokenAuthenticationFilter(jwt, apiKeys, rateLimiter, props, mapper),
+            .addFilterBefore(new TokenAuthenticationFilter(jwt, apiKeys, rateLimiter, props, mapper, sessions),
                     UsernamePasswordAuthenticationFilter.class);
 
         var registrations = oauthRegistrations(props);

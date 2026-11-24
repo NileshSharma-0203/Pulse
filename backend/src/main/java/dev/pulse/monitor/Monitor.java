@@ -19,6 +19,8 @@ public class Monitor {
     private UUID organizationId;
     private String name;
     private String targetUrl;
+    /** Lower-cased destination host, used for per-destination quotas and abuse reporting. */
+    private String targetHost;
     @Enumerated(EnumType.STRING)
     private MonitorType monitorType = MonitorType.HTTP;
     private String httpMethod = "GET";

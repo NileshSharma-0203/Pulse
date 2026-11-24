@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 public class JwtService {
     private static final Logger log = LoggerFactory.getLogger(JwtService.class);
     private static final String ISSUER = "pulse";
+    private static final String AUDIENCE = "pulse-api";
     private final SecretKey key;
     private final PulseProperties props;
 
@@ -41,6 +42,7 @@ public class JwtService {
         return Jwts.builder()
                 .issuer(ISSUER)
                 .subject(userId.toString())
+                .audience().add(AUDIENCE).and()
                 .claim("email", email)
                 .id(UUID.randomUUID().toString())
                 .issuedAt(Date.from(now))
@@ -55,9 +57,12 @@ public class JwtService {
 
     public Optional<PulsePrincipal> parse(String token) {
         try {
-            Claims c = Jwts.parser().verifyWith(key).requireIssuer(ISSUER).build()
+            Claims c = Jwts.parser().verifyWith(key).requireIssuer(ISSUER).requireAudience(AUDIENCE)
+                    .clockSkewSeconds(30).build()
                     .parseSignedClaims(token).getPayload();
-            return Optional.of(PulsePrincipal.user(UUID.fromString(c.getSubject()), c.get("email", String.class)));
+            if (c.getIssuedAt() == null || c.getExpiration() == null) return Optional.empty();
+            return Optional.of(new PulsePrincipal(UUID.fromString(c.getSubject()), c.get("email", String.class),
+                    null, null, java.util.Set.of(), c.getIssuedAt().toInstant()));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }
