@@ -39,6 +39,8 @@ public class NotificationWorker {
     private final RabbitTemplate rabbit;
     private final RateLimiter rateLimiter;
     private final MeterRegistry meters;
+    @org.springframework.beans.factory.annotation.Value("${pulse.notifications.retry-base-ms:10000}")
+    long retryBaseMs = 10_000L;
 
     public NotificationWorker(JdbcTemplate jdbc, NotificationSenders senders, Crypto crypto, ObjectMapper mapper,
                               RabbitTemplate rabbit, RateLimiter rateLimiter, MeterRegistry meters) {
@@ -96,7 +98,7 @@ public class NotificationWorker {
             jdbc.update("""
                     UPDATE notification_deliveries SET delivery_status = 'RETRYING', attempt_count = ?, last_attempt_at = now(),
                       sanitized_error_message = ? WHERE id = ?""", task.attempt(), msg, r.id());
-            long delay = 10_000L * (1L << (task.attempt() - 1));
+            long delay = retryBaseMs * (1L << (task.attempt() - 1));
             send(Queues.EXCHANGE, Queues.RK_NOTIFICATION_RETRY, new NotificationTask(r.id(), task.attempt() + 1), delay);
         } else {
             jdbc.update("""

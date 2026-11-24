@@ -37,6 +37,8 @@ import org.springframework.stereotype.Component;
 public class HealthCheckWorker {
     private static final Logger log = LoggerFactory.getLogger(HealthCheckWorker.class);
     private static final int MAX_ATTEMPTS = 3;
+    @org.springframework.beans.factory.annotation.Value("${pulse.worker.retry-base-ms:5000}")
+    long retryBaseMs = 5_000L;
 
     private final JdbcTemplate jdbc;
     private final MonitorRepository monitors;
@@ -78,7 +80,7 @@ public class HealthCheckWorker {
         } catch (Exception e) {
             log.warn("Check task {} failed (attempt {}): {}", task.executionId(), task.attempt(), e.toString());
             if (task.attempt() < MAX_ATTEMPTS) {
-                long delay = 5000L * (1L << (task.attempt() - 1));
+                long delay = retryBaseMs * (1L << (task.attempt() - 1));
                 publish(Queues.EXCHANGE, Queues.RK_EXECUTION_RETRY, task.nextAttempt(), delay);
             } else {
                 jdbc.update("UPDATE monitor_executions SET execution_status = 'FAILED' WHERE id = ?", task.executionId());
