@@ -106,15 +106,21 @@ public abstract class IntegrationTestSupport {
                 .defaultStatusHandler(HttpStatusCode::isError, (req, res) -> {}).build();
     }
 
+    /** Each simulated user arrives from its own client IP (honoured only from trusted local proxies),
+     *  so per-IP registration/login limits do not couple unrelated tests. */
+    static final java.util.concurrent.atomic.AtomicInteger CLIENT_IP = new java.util.concurrent.atomic.AtomicInteger(10);
+
     String signup(String email) {
-        http().post().uri("/auth/register").contentType(MediaType.APPLICATION_JSON)
+        String ip = "198.51.100." + CLIENT_IP.incrementAndGet();
+        http().post().uri("/auth/register").header("X-Forwarded-For", ip).contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("email", email, "password", "correct-horse-battery", "fullName", "Test " + email)).retrieve().toBodilessEntity();
         jdbc.update("UPDATE users SET email_verified = true WHERE email = ?", email);
         return login(email, "correct-horse-battery").get("accessToken").asText();
     }
 
     JsonNode login(String email, String password) {
-        return http().post().uri("/auth/login").contentType(MediaType.APPLICATION_JSON)
+        return http().post().uri("/auth/login").header("X-Forwarded-For", "198.51.100." + CLIENT_IP.incrementAndGet())
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("email", email, "password", password)).retrieve().body(JsonNode.class);
     }
 

@@ -162,7 +162,7 @@ public class IncidentService {
         i.setSeverity(req.severity());
         i.setStatus(Incident.OPEN);
         i.setStartedAt(Instant.now());
-        repo.save(i);
+        repo.saveAndFlush(i); // flush: notification rows below reference this id via JDBC (FK)
         addEvent(i.getId(), "CREATED", "Incident declared manually", ctx.userId());
         audit.record(ctx.orgId(), "incident.created", "incident", i.getId(), Map.of("title", i.getTitle()));
         notifications.plan(ctx.orgId(), ctx.org().getPlan(), req.monitorId() == null ? null : monitors.findById(req.monitorId()).orElse(null),
