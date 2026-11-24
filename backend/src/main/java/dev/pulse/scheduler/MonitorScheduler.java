@@ -132,6 +132,44 @@ public class MonitorScheduler {
         return n == null ? 0 : n;
     }
 
+    static final int MAX_LEASE_RECOVERIES = 3;
+
+    /**
+     * Lease reaper: an execution whose worker died (lease expired, no result) is reset to PENDING
+     * with its fencing token cleared - so any late result from the dead worker is rejected - and
+     * re-issued through the outbox. After {@link #MAX_LEASE_RECOVERIES} attempts it is FAILED
+     * (a monitoring gap, never a false outage).
+     */
+    @Scheduled(fixedDelayString = "${pulse.scheduler.lease-reaper-ms:5000}", initialDelay = 5_000)
+    public int recoverExpiredLeases() {
+        if (controls.schedulingPaused()) return 0;
+        Integer n = tx.execute(status -> {
+            record Expired(UUID id, UUID monitorId, UUID orgId, Instant scheduledAt, int attempts, boolean manual) {}
+            List<Expired> rows = jdbc.query("""
+                    SELECT e.id, e.monitor_id, m.organization_id, e.scheduled_at, e.attempt_count, e.manual
+                    FROM monitor_executions e JOIN monitors m ON m.id = e.monitor_id
+                    WHERE e.execution_status = 'RUNNING' AND e.lease_expires_at < clock_timestamp()
+                    ORDER BY e.lease_expires_at LIMIT 200 FOR UPDATE OF e SKIP LOCKED""",
+                    (rs, i) -> new Expired(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class),
+                            rs.getTimestamp(4).toInstant(), rs.getInt(5), rs.getBoolean(6)));
+            for (Expired e : rows) {
+                if (e.attempts() >= MAX_LEASE_RECOVERIES) {
+                    jdbc.update("UPDATE monitor_executions SET execution_status = 'FAILED', completed_at = now(), lease_token = NULL WHERE id = ?", e.id());
+                    meters.counter("pulse.scheduler.lease_recovery", "outcome", "gave_up").increment();
+                    continue;
+                }
+                jdbc.update("""
+                        UPDATE monitor_executions SET execution_status = 'PENDING', lease_token = NULL, lease_owner = NULL,
+                               lease_expires_at = NULL WHERE id = ?""", e.id());
+                outbox.enqueue(Queues.EXCHANGE, Queues.RK_EXECUTION, "HEALTH_CHECK_REQUESTED",
+                        new CheckTask(e.id(), e.monitorId(), e.orgId(), e.scheduledAt(), e.attempts() + 1, e.manual()));
+                meters.counter("pulse.scheduler.lease_recovery", "outcome", "reissued").increment();
+            }
+            return rows.size();
+        });
+        return n == null ? 0 : n;
+    }
+
     /** Executions that never completed (lost messages, dead-lettered) are marked so gaps are visible. */
     @Scheduled(fixedDelay = 60_000, initialDelay = 30_000)
     public void expireStale() {

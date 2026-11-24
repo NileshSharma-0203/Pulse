@@ -99,16 +99,25 @@ public class NotificationSenders {
                 req.setHeader("X-Pulse-Signature", "sha256=" + Crypto.hmacSha256Hex(signingSecret, ts + "." + json));
             }
             var deadline = WEBHOOK_DEADLINE.schedule(() -> { req.cancel(); }, 10, TimeUnit.SECONDS);
-            try (ClassicHttpResponse res = http.client().executeOpen(null, req, HttpClientContext.create())) {
-                int code = res.getCode();
-                // We only need the response status. Abort rather than draining an untrusted body.
+            int code;
+            try {
+                ClassicHttpResponse res = http.client().executeOpen(null, req, HttpClientContext.create());
+                code = res.getCode();
+                // We only need the status. Abort instead of draining an untrusted body; closing an
+                // aborted response may throw, which must NOT turn a delivered webhook into a failure
+                // (regression: every 2xx used to be retried 6 times and finally marked FAILED).
                 req.cancel();
-                if (code >= 200 && code < 300) return;
-                boolean retryable = code == 408 || code == 429 || code >= 500;
-                throw new DeliveryException("HTTP " + code + " from " + uri.getHost(), retryable);
+                try {
+                    res.close();
+                } catch (Exception ignored) {
+                    // connection already aborted
+                }
             } finally {
                 deadline.cancel(false);
             }
+            if (code >= 200 && code < 300) return;
+            boolean retryable = code == 408 || code == 429 || code >= 500;
+            throw new DeliveryException("HTTP " + code + " from " + uri.getHost(), retryable);
         } catch (DeliveryException e) {
             throw e;
         } catch (Exception e) {

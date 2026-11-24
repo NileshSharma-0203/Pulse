@@ -20,7 +20,8 @@ public final class Messages {
     public record CheckResult(UUID executionId, UUID monitorId, UUID organizationId, Instant scheduledAt,
                               Instant checkedAt, boolean successful, Integer responseTimeMs, Integer httpStatusCode,
                               Integer dnsTimeMs, Integer connectionTimeMs, Integer tlsTimeMs, Integer ttfbMs,
-                              Long responseSizeBytes, String errorType, String errorMessage, String region) {}
+                              Long responseSizeBytes, String errorType, String errorMessage, String region,
+                              Long leaseToken) {}
 
     /** NOTIFICATION_REQUESTED: one message per delivery row. */
     public record NotificationTask(UUID deliveryId, int attempt) {}

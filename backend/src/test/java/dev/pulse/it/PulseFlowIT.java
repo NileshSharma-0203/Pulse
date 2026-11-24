@@ -55,7 +55,7 @@ class PulseFlowIT {
     @Container @ServiceConnection
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
     @Container @ServiceConnection
-    static RabbitMQContainer rabbit = new RabbitMQContainer("rabbitmq:3.13-management-alpine");
+    static RabbitMQContainer rabbit = new RabbitMQContainer("rabbitmq:4.2-management-alpine");
     @Container @ServiceConnection(name = "redis")
     static GenericContainer<?> redis = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
 
@@ -219,7 +219,7 @@ class PulseFlowIT {
                 INSERT INTO monitor_executions (monitor_id, scheduled_at, execution_status) VALUES (?, now() + interval '1 hour', 'RUNNING') RETURNING id""",
                 UUID.class, monitorId);
         CheckResult r = new CheckResult(execId, monitorId, orgId, Instant.now(), Instant.now(), true, 42, 200,
-                1, null, null, 40, 10L, null, null, "test");
+                1, null, null, 40, 10L, null, null, "test", null);
         rabbitTemplate.convertAndSend(Queues.EXCHANGE, Queues.RK_RESULT, r);
         rabbitTemplate.convertAndSend(Queues.EXCHANGE, Queues.RK_RESULT, r);
         rabbitTemplate.convertAndSend(Queues.EXCHANGE, Queues.RK_RESULT, r);
@@ -276,11 +276,11 @@ class PulseFlowIT {
                 UUID.class, monitorId, java.sql.Timestamp.from(older));
         Instant checked = Instant.now().plusSeconds(2);
         rabbitTemplate.convertAndSend(Queues.EXCHANGE, Queues.RK_RESULT, new CheckResult(newerId, monitorId, orgId,
-                newer, checked, true, 43, 200, null, null, null, null, null, null, null, "test"));
+                newer, checked, true, 43, 200, null, null, null, null, null, null, null, "test", null));
         await().atMost(Duration.ofSeconds(10)).until(() -> "COMPLETED".equals(jdbc.queryForObject(
                 "SELECT execution_status FROM monitor_executions WHERE id = ?", String.class, newerId)));
         rabbitTemplate.convertAndSend(Queues.EXCHANGE, Queues.RK_RESULT, new CheckResult(olderId, monitorId, orgId,
-                older, checked.plusSeconds(1), false, 999, 500, null, null, null, null, null, "HTTP_SERVER_ERROR", "test", "test"));
+                older, checked.plusSeconds(1), false, 999, 500, null, null, null, null, null, "HTTP_SERVER_ERROR", "test", "test", null));
         await().atMost(Duration.ofSeconds(10)).until(() -> "COMPLETED".equals(jdbc.queryForObject(
                 "SELECT execution_status FROM monitor_executions WHERE id = ?", String.class, olderId)));
         assertThat(jdbc.queryForObject("SELECT last_response_time_ms FROM monitors WHERE id = ?", Integer.class, monitorId)).isEqualTo(43);

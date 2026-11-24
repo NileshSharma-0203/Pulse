@@ -98,15 +98,10 @@ public class HealthCheckWorker {
             meters.counter("pulse.worker.skipped", "reason", "kill_switch").increment();
             return;
         }
-        Integer attempt = jdbc.query("""
-                UPDATE monitor_executions SET execution_status = 'RUNNING', attempt_count = attempt_count + 1
-                WHERE id = ? AND monitor_id = ? AND execution_status IN ('PENDING', 'RUNNING') RETURNING attempt_count""",
-                rs -> rs.next() ? rs.getInt(1) : null, task.executionId(), task.monitorId());
-        if (attempt == null) {
-            meters.counter("pulse.worker.duplicates_skipped").increment();
-            return;
-        }
         Monitor m = monitors.findById(task.monitorId()).orElse(null);
+        long leaseMs = leaseDurationMs(m);
+        Lease lease = claim(task, leaseMs);
+        if (lease == null) return; // duplicate, terminal, or re-queued until the current lease expires
         if (m == null || (!m.isActive() && !task.manual())) {
             jdbc.update("UPDATE monitor_executions SET execution_status = 'CANCELLED', completed_at = now() WHERE id = ?", task.executionId());
             return;
@@ -125,6 +120,12 @@ public class HealthCheckWorker {
         try {
             acquired = sem.tryAcquire(m.getTimeoutMs(), TimeUnit.MILLISECONDS);
             if (!acquired) throw new IllegalStateException("Per-host concurrency limit for " + host);
+            // Renew right before contacting the target; if the lease was lost (expired and taken
+            // over by another worker) do NOT send the request: the new owner will.
+            if (!renew(task, lease, leaseMs)) {
+                meters.counter("pulse.worker.lease_lost").increment();
+                return;
+            }
             Timer.Sample sample = Timer.start(meters);
             CheckOutcome o = execute(m);
             sample.stop(meters.timer("pulse.worker.check.duration", "type", m.getMonitorType().name(),
@@ -132,7 +133,7 @@ public class HealthCheckWorker {
             CheckResult result = new CheckResult(task.executionId(), m.getId(), m.getOrganizationId(), task.scheduledAt(),
                     Instant.now(), o.successful(), o.responseTimeMs(), o.httpStatusCode(), o.dnsTimeMs(), o.connectionTimeMs(),
                     o.tlsTimeMs(), o.ttfbMs(), o.responseSizeBytes(), o.errorType() == null ? null : o.errorType().name(),
-                    o.errorMessage(), props.region());
+                    o.errorMessage(), props.region(), lease.token());
             publish(Queues.EXCHANGE, Queues.RK_RESULT, result, null);
             meters.counter("pulse.worker.checks", "result", o.successful() ? "success" : "failure").increment();
         } catch (InterruptedException e) {
@@ -141,6 +142,46 @@ public class HealthCheckWorker {
         } finally {
             if (acquired) sem.release();
         }
+    }
+
+    /** Worker identity recorded as lease owner (diagnostics only; correctness relies on the token). */
+    static final String WORKER_ID = System.getenv().getOrDefault("HOSTNAME", "worker") + "-" + UUID.randomUUID().toString().substring(0, 8);
+
+    public record Lease(long token, int attempt) {}
+
+    /** Long enough for per-host queueing (≤ timeout) plus the check itself (≤ timeout) plus slack. */
+    static long leaseDurationMs(Monitor m) {
+        int timeout = m == null ? 30_000 : m.getTimeoutMs();
+        return 2L * timeout + 15_000L;
+    }
+
+    /**
+     * Atomically claims the execution: PENDING, or RUNNING with an EXPIRED lease (crashed worker),
+     * becomes RUNNING under a fresh fencing token. A copy that arrives while another worker holds a
+     * live lease is dropped: if that worker dies, MonitorScheduler#recoverExpiredLeases re-issues
+     * the task once the lease has expired, so two copies never run concurrently.
+     */
+    public Lease claim(CheckTask task, long leaseMs) {
+        Lease lease = jdbc.query("""
+                UPDATE monitor_executions SET execution_status = 'RUNNING', attempt_count = attempt_count + 1,
+                       lease_owner = ?, lease_token = nextval('execution_fencing_seq'),
+                       lease_expires_at = clock_timestamp() + (? * interval '1 millisecond')
+                WHERE id = ? AND monitor_id = ?
+                  AND (execution_status = 'PENDING'
+                       OR (execution_status = 'RUNNING' AND (lease_expires_at IS NULL OR lease_expires_at < clock_timestamp())))
+                RETURNING lease_token, attempt_count""",
+                rs -> rs.next() ? new Lease(rs.getLong(1), rs.getInt(2)) : null,
+                WORKER_ID, leaseMs, task.executionId(), task.monitorId());
+        if (lease != null) return lease;
+        meters.counter("pulse.worker.duplicates_skipped").increment();
+        return null;
+    }
+
+    public boolean renew(CheckTask task, Lease lease, long leaseMs) {
+        return jdbc.update("""
+                UPDATE monitor_executions SET lease_expires_at = clock_timestamp() + (? * interval '1 millisecond')
+                WHERE id = ? AND execution_status = 'RUNNING' AND lease_token = ?""",
+                leaseMs, task.executionId(), lease.token()) == 1;
     }
 
     CheckOutcome execute(Monitor m) {

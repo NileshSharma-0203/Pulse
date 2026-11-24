@@ -77,7 +77,8 @@ public class ResultProcessor {
     void process(CheckResult r) {
         int claimed = jdbc.update("""
                 UPDATE monitor_executions SET execution_status = 'COMPLETED', completed_at = now()
-                WHERE id = ? AND monitor_id = ? AND execution_status IN ('RUNNING', 'PENDING')""", r.executionId(), r.monitorId());
+                WHERE id = ? AND monitor_id = ? AND execution_status IN ('RUNNING', 'PENDING')
+                  AND lease_token IS NOT DISTINCT FROM ?""", r.executionId(), r.monitorId(), r.leaseToken());
         if (claimed == 0) {
             meters.counter("pulse.results.duplicates_skipped").increment();
             return;
