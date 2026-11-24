@@ -42,7 +42,8 @@ public final class MonitorDtos {
                                   Integer lastResponseTimeMs, Instant nextCheckAt, Instant createdAt, Instant updatedAt) {}
 
     public record HealthCheckResponse(UUID id, Instant checkedAt, boolean successful, Integer responseTimeMs,
-                                      Integer httpStatusCode, Integer dnsTimeMs, Integer ttfbMs, Long responseSizeBytes,
+                                      Integer httpStatusCode, Integer dnsTimeMs, Integer connectionTimeMs, Integer tlsTimeMs,
+                                      Integer ttfbMs, Long responseSizeBytes,
                                       String errorType, String errorMessage, String region, boolean inMaintenance) {}
 
     public record CheckQueuedResponse(UUID executionId, Instant scheduledAt) {}

@@ -30,6 +30,7 @@ CREATE TABLE status_page_subscribers (
     email               VARCHAR(320) NOT NULL,
     confirm_token_hash  VARCHAR(64),
     manage_token_hash   VARCHAR(64) NOT NULL UNIQUE,
+    manage_token_encrypted BYTEA NOT NULL,              -- needed to embed the manage link in later emails
     confirmed_at        TIMESTAMPTZ,
     notify_incidents    BOOLEAN NOT NULL DEFAULT TRUE,
     notify_maintenance  BOOLEAN NOT NULL DEFAULT TRUE,

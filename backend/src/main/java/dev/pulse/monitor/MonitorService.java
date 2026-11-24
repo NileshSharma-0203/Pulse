@@ -100,14 +100,16 @@ public class MonitorService {
         Instant upper = before == null ? Instant.now().plusSeconds(60) : before;
         String sql = """
                 SELECT id, checked_at, is_successful, response_time_ms, http_status_code, dns_time_ms, ttfb_ms,
-                       response_size_bytes, error_type, sanitized_error_message, monitoring_region, in_maintenance
+                       response_size_bytes, error_type, sanitized_error_message, monitoring_region, in_maintenance,
+                       connection_time_ms, tls_time_ms
                 FROM health_checks
                 WHERE monitor_id = ? AND organization_id = ? AND checked_at < ? AND checked_at >= ?
                 """ + (Boolean.TRUE.equals(failedOnly) ? " AND NOT is_successful " : "") + """
                 ORDER BY checked_at DESC LIMIT ?""";
         return jdbc.query(sql, (rs, i) -> new HealthCheckResponse(
                 rs.getObject(1, UUID.class), rs.getTimestamp(2).toInstant(), rs.getBoolean(3),
-                (Integer) rs.getObject(4), (Integer) rs.getObject(5), (Integer) rs.getObject(6), (Integer) rs.getObject(7),
+                (Integer) rs.getObject(4), (Integer) rs.getObject(5), (Integer) rs.getObject(6),
+                (Integer) rs.getObject(13), (Integer) rs.getObject(14), (Integer) rs.getObject(7),
                 (Long) rs.getObject(8), rs.getString(9), rs.getString(10), rs.getString(11), rs.getBoolean(12)),
                 monitorId, orgId, java.sql.Timestamp.from(upper), java.sql.Timestamp.from(floor), Math.min(Math.max(limit, 1), 500));
     }
@@ -146,6 +148,7 @@ public class MonitorService {
             throw ApiException.badRequest("targetUrl is required");
         }
         apply(m, req, plan);
+        enforcePlatformQuotas(ctx, m, true);
         m.setNextCheckAt(m.getMonitorType() == MonitorType.HEARTBEAT
                 ? Instant.now().plusSeconds(m.getIntervalSeconds()) : Instant.now());
         repo.save(m);
@@ -161,7 +164,9 @@ public class MonitorService {
             throw ApiException.badRequest("Monitor type cannot be changed; create a new monitor instead");
         }
         int oldInterval = m.getIntervalSeconds();
+        String oldHost = m.getTargetHost();
         apply(m, req, ctx.org().getPlan());
+        if (m.getTargetHost() != null && !m.getTargetHost().equals(oldHost)) enforcePlatformQuotas(ctx, m, false);
         if (oldInterval != m.getIntervalSeconds() && m.isActive() && m.getMonitorType() != MonitorType.HEARTBEAT) {
             m.setNextCheckAt(Instant.now());
         }
@@ -177,6 +182,7 @@ public class MonitorService {
         if (r.targetAuthorized() != null) m.setTargetAuthorized(r.targetAuthorized());
         if (r.targetUrl() != null && m.getMonitorType() != MonitorType.HEARTBEAT) {
             m.setTargetUrl(validateTarget(m.getMonitorType(), r.targetUrl()));
+            m.setTargetHost(hostOf(m.getMonitorType(), m.getTargetUrl()));
         }
         if (r.requestBody() != null) m.setRequestBody(r.requestBody().isEmpty() ? null : r.requestBody());
         if (r.expectedStatusCodes() != null) {
@@ -283,6 +289,44 @@ public class MonitorService {
         }
     }
 
+    /** Lower-cased destination host for quotas and abuse reporting (null for heartbeat monitors). */
+    static String hostOf(MonitorType type, String normalizedTarget) {
+        if (type == MonitorType.HEARTBEAT) return null;
+        if (type == MonitorType.DNS) return normalizedTarget.toLowerCase();
+        String h = URI.create(normalizedTarget).getHost();
+        return h == null ? null : h.toLowerCase().replaceAll("^\\[|\\]$", "");
+    }
+
+    /**
+     * Platform-wide abuse limits on top of plan limits: monitors per user (across organizations),
+     * total active monitors, and monitors per destination host per organization (prevents using
+     * Pulse to multiply traffic at a third party).
+     */
+    void enforcePlatformQuotas(OrgAccess.Context ctx, Monitor m, boolean creating) {
+        var abuse = props.abuse();
+        if (creating && ctx.userId() != null) {
+            Long mine = jdbc.queryForObject("SELECT count(*) FROM monitors WHERE created_by = ?", Long.class, ctx.userId());
+            if (mine != null && mine >= abuse.maxMonitorsPerUser()) {
+                throw ApiException.planLimit("You have reached the limit of " + abuse.maxMonitorsPerUser() + " monitors per user");
+            }
+        }
+        if (creating) {
+            Long active = jdbc.queryForObject("SELECT count(*) FROM monitors WHERE is_active", Long.class);
+            if (active != null && active >= abuse.maxActiveMonitorsGlobal()) {
+                throw new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "capacity",
+                        "Pulse is at monitoring capacity; please try again later");
+            }
+        }
+        if (m.getTargetHost() != null) {
+            Long sameHost = jdbc.queryForObject("SELECT count(*) FROM monitors WHERE organization_id = ? AND target_host = ? AND id IS DISTINCT FROM ?::uuid",
+                    Long.class, ctx.orgId(), m.getTargetHost(), m.getId());
+            if (sameHost != null && sameHost >= abuse.maxMonitorsPerDestinationPerOrg()) {
+                throw ApiException.planLimit("At most " + abuse.maxMonitorsPerDestinationPerOrg() + " monitors may target the same host ("
+                        + m.getTargetHost() + ")");
+            }
+        }
+    }
+
     @Transactional
     public void delete(OrgAccess.Context ctx, UUID monitorId) {
         Monitor m = load(ctx.orgId(), monitorId);
@@ -309,6 +353,11 @@ public class MonitorService {
             if (repo.countByOrganizationId(ctx.orgId()) > ctx.org().getPlan().maxMonitors) {
                 throw ApiException.planLimit("Monitor limit exceeded for your plan");
             }
+            Long active = jdbc.queryForObject("SELECT count(*) FROM monitors WHERE is_active", Long.class);
+            if (active != null && active >= props.abuse().maxActiveMonitorsGlobal()) {
+                throw new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "capacity",
+                        "Pulse is at monitoring capacity; please try again later");
+            }
             m.setActive(true);
             m.setCurrentStatus(MonitorStatus.PENDING);
             m.setConsecutiveFailures(0);
@@ -334,6 +383,7 @@ public class MonitorService {
         m.setCreatedBy(ctx.userId());
         m.setName((src.getName() + " (copy)").substring(0, Math.min(120, src.getName().length() + 7)));
         m.setTargetUrl(src.getTargetUrl());
+        m.setTargetHost(src.getTargetHost());
         m.setMonitorType(src.getMonitorType());
         m.setHttpMethod(src.getHttpMethod());
         m.setRequestHeaderNames(new ArrayList<>(src.getRequestHeaderNames()));
@@ -353,6 +403,7 @@ public class MonitorService {
         m.setTags(new ArrayList<>(src.getTags()));
         m.setNotificationChannelIds(new ArrayList<>(src.getNotificationChannelIds()));
         if (m.getMonitorType() == MonitorType.HEARTBEAT) m.setHeartbeatToken(Crypto.randomToken(24));
+        enforcePlatformQuotas(ctx, m, true);
         m.setNextCheckAt(m.getMonitorType() == MonitorType.HEARTBEAT ? Instant.now().plusSeconds(m.getIntervalSeconds()) : Instant.now());
         repo.save(m);
         audit.record(ctx.orgId(), "monitor.created", "monitor", m.getId(), Map.of("duplicatedFrom", src.getId().toString()));

@@ -69,6 +69,7 @@ public class HttpChecker {
         }
         String method = m.getHttpMethod();
         Integer dnsMs = null;
+        dev.pulse.security.ConnectionTimings.reset();
         try {
             for (int hop = 0; ; hop++) {
                 HttpUriRequestBase req = new HttpUriRequestBase(method, uri);
@@ -125,7 +126,7 @@ public class HttpChecker {
                         }
                     }
                     int total = elapsed(start);
-                    return evaluate(m, res, status, body, size, dnsMs, ttfb, total);
+                    return withTimings(evaluate(m, res, status, body, size, dnsMs, ttfb, total));
                 } finally {
                     watchdog.cancel(false);
                 }
@@ -135,7 +136,7 @@ public class HttpChecker {
             if (dnsMs == null && d != null) dnsMs = d.intValue();
             int total = elapsed(start);
             CheckOutcome f = classify(e, timedOut.get(), m.getTimeoutMs());
-            return new CheckOutcome(false, total, null, dnsMs, null, null, null, null, f.errorType(), f.errorMessage());
+            return withTimings(new CheckOutcome(false, total, null, dnsMs, null, null, null, null, f.errorType(), f.errorMessage()));
         }
     }
 
@@ -146,6 +147,15 @@ public class HttpChecker {
 
     private static int effectivePort(URI u) {
         return u.getPort() >= 0 ? u.getPort() : ("https".equalsIgnoreCase(u.getScheme()) ? 443 : 80);
+    }
+
+    /** Adds measured TCP-connect and TLS-handshake durations of the first connection (first hop). */
+    private static CheckOutcome withTimings(CheckOutcome o) {
+        Integer connect = dev.pulse.security.ConnectionTimings.connectMillis();
+        Integer tls = dev.pulse.security.ConnectionTimings.tlsMillis();
+        dev.pulse.security.ConnectionTimings.clear();
+        return new CheckOutcome(o.successful(), o.responseTimeMs(), o.httpStatusCode(), o.dnsTimeMs(), connect, tls, o.ttfbMs(),
+                o.responseSizeBytes(), o.errorType(), o.errorMessage());
     }
 
     private CheckOutcome evaluate(Monitor m, ClassicHttpResponse res, int status, byte[] body, long size, Integer dnsMs,

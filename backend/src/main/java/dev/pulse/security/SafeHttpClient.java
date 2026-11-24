@@ -28,7 +28,38 @@ public class SafeHttpClient {
 
     public SafeHttpClient(SsrfGuard guard, PulseProperties props) {
         this.dns = new SafeDnsResolver(guard);
-        this.cm = PoolingHttpClientConnectionManagerBuilder.create()
+        // Instrumented connection operator: times the TCP connect (DetachedSocketFactory) and the
+        // TLS handshake (TlsSocketStrategy) of every new connection.
+        org.apache.hc.client5.http.ssl.TlsSocketStrategy tls = org.apache.hc.client5.http.ssl.DefaultClientTlsStrategy.createDefault();
+        org.apache.hc.client5.http.ssl.TlsSocketStrategy timedTls = (socket, target, port, attachment, ctx) -> {
+            long start = System.nanoTime();
+            try {
+                return tls.upgrade(socket, target, port, attachment, ctx);
+            } finally {
+                ConnectionTimings.recordTls(System.nanoTime() - start);
+            }
+        };
+        org.apache.hc.client5.http.io.DetachedSocketFactory timedSockets = proxy -> new java.net.Socket() {
+            @Override
+            public void connect(java.net.SocketAddress endpoint, int timeout) throws java.io.IOException {
+                long start = System.nanoTime();
+                try {
+                    super.connect(endpoint, timeout);
+                } finally {
+                    ConnectionTimings.recordConnect(System.nanoTime() - start);
+                }
+            }
+        };
+        this.cm = new PoolingHttpClientConnectionManagerBuilder() {
+                    @Override
+                    protected org.apache.hc.client5.http.io.HttpClientConnectionOperator createConnectionOperator(
+                            org.apache.hc.client5.http.SchemePortResolver spr, org.apache.hc.client5.http.DnsResolver resolver,
+                            org.apache.hc.client5.http.ssl.TlsSocketStrategy ignored) {
+                        return new org.apache.hc.client5.http.impl.io.DefaultHttpClientConnectionOperator(timedSockets, spr, resolver,
+                                org.apache.hc.core5.http.config.RegistryBuilder.<org.apache.hc.client5.http.ssl.TlsSocketStrategy>create()
+                                        .register("https", timedTls).build());
+                    }
+                }
                 .setDnsResolver(dns)
                 .setMaxConnTotal(512)
                 .setMaxConnPerRoute(Math.max(1, props.monitoring().perHostConcurrency()))

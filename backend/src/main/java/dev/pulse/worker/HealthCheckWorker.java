@@ -49,13 +49,15 @@ public class HealthCheckWorker {
     // Bounded stripes prevent unbounded heap growth from arbitrary host names.
     private final Semaphore[] perHost = new Semaphore[1024];
     private final RateLimiter rateLimiter;
+    private final dev.pulse.admin.PlatformControls controls;
     @Value("${pulse.monitoring.global-checks-per-minute:6000}")
     private int globalChecksPerMinute = 6000;
     @Value("${pulse.monitoring.destination-checks-per-minute:120}")
     private int destinationChecksPerMinute = 120;
 
     public HealthCheckWorker(JdbcTemplate jdbc, MonitorRepository monitors, MonitorService monitorService, HttpChecker http,
-                             NetworkCheckers net, RabbitTemplate rabbit, PulseProperties props, MeterRegistry meters, RateLimiter rateLimiter) {
+                             NetworkCheckers net, RabbitTemplate rabbit, PulseProperties props, MeterRegistry meters, RateLimiter rateLimiter,
+                             dev.pulse.admin.PlatformControls controls) {
         this.jdbc = jdbc;
         this.monitors = monitors;
         this.monitorService = monitorService;
@@ -66,6 +68,7 @@ public class HealthCheckWorker {
         this.meters = meters;
         this.rateLimiter = rateLimiter;
         java.util.Arrays.setAll(perHost, i -> new Semaphore(props.monitoring().perHostConcurrency()));
+        this.controls = controls;
     }
 
     @RabbitListener(queues = Queues.MONITOR_EXECUTION, containerFactory = "workerContainerFactory")
@@ -86,6 +89,13 @@ public class HealthCheckWorker {
     }
 
     void process(CheckTask task) {
+        if (controls.checksPaused()) {
+            // Emergency stop: drop the task without contacting the target; recorded as a gap.
+            jdbc.update("UPDATE monitor_executions SET execution_status = 'CANCELLED', completed_at = now() WHERE id = ? AND execution_status <> 'COMPLETED'",
+                    task.executionId());
+            meters.counter("pulse.worker.skipped", "reason", "kill_switch").increment();
+            return;
+        }
         Integer attempt = jdbc.query("""
                 UPDATE monitor_executions SET execution_status = 'RUNNING', attempt_count = attempt_count + 1
                 WHERE id = ? AND monitor_id = ? AND execution_status IN ('PENDING', 'RUNNING') RETURNING attempt_count""",

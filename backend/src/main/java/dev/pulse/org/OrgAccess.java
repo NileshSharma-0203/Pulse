@@ -6,6 +6,7 @@ import dev.pulse.common.ApiException;
 import dev.pulse.org.OrgRepositories.MemberRepository;
 import dev.pulse.org.OrgRepositories.OrganizationRepository;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 
@@ -33,6 +34,10 @@ public class OrgAccess {
         PulsePrincipal p = CurrentUser.principal();
         Organization org = orgs.findById(orgId).orElseThrow(() -> ApiException.notFound("Organization"));
         MDC.put("orgId", orgId.toString());
+        if (org.isSuspended() && !permission.name().endsWith("_READ")) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "organization_suspended",
+                    "This organization is suspended" + (org.getSuspensionReason() == null ? "" : ": " + org.getSuspensionReason()));
+        }
         if (p.isApiKey()) {
             if (!orgId.equals(p.apiKeyOrgId())) throw ApiException.notFound("Organization");
             if (permission.apiKeyScope == null || !p.scopes().contains(permission.apiKeyScope)) {

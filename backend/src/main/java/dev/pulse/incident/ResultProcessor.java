@@ -50,10 +50,12 @@ public class ResultProcessor {
     private final NotificationPlanner notifications;
     private final OutboxService outbox;
     private final MeterRegistry meters;
+    private final dev.pulse.statuspage.StatusSubscriptionService subscriptions;
 
     public ResultProcessor(JdbcTemplate jdbc, MonitorRepository monitors, OrganizationRepository orgs,
                            MaintenanceService maintenance, IncidentService incidents, NotificationPlanner notifications,
-                           OutboxService outbox, MeterRegistry meters) {
+                           OutboxService outbox, MeterRegistry meters,
+                           dev.pulse.statuspage.StatusSubscriptionService subscriptions) {
         this.jdbc = jdbc;
         this.monitors = monitors;
         this.orgs = orgs;
@@ -62,6 +64,7 @@ public class ResultProcessor {
         this.notifications = notifications;
         this.outbox = outbox;
         this.meters = meters;
+        this.subscriptions = subscriptions;
     }
 
     @RabbitListener(queues = Queues.MONITOR_RESULT, concurrency = "4-8")
@@ -145,6 +148,7 @@ public class ResultProcessor {
         if (id == null) return; // deduplicated: an incident of this type is already open
         Event event = latency ? Event.LATENCY_HIGH : "CERTIFICATE_EXPIRING".equals(r.errorType()) ? Event.SSL_EXPIRING : Event.MONITOR_DOWN;
         notifications.plan(m.getOrganizationId(), plan, m, id, event, title, description, open.severity().name());
+        if (!latency) subscriptions.enqueueForMonitor(m.getId(), id, "INCIDENT_CREATED", "inc:" + id + ":created", false);
         outbox.enqueue(Queues.EXCHANGE, Queues.RK_INCIDENT, "INCIDENT_CREATED",
                 new IncidentLifecycleEvent("INCIDENT_CREATED", id, m.getOrganizationId(), m.getId(), Instant.now()));
         outbox.uiEvent(m.getOrganizationId(), "INCIDENT_CREATED", Map.of("incidentId", id, "monitorId", m.getId()));
@@ -158,6 +162,7 @@ public class ResultProcessor {
         String msg = "Resolved after " + human(Duration.ofSeconds(inc.getDurationSeconds())) + ".";
         notifications.plan(m.getOrganizationId(), plan, m, inc.getId(),
                 type == IncidentType.LATENCY ? Event.LATENCY_RECOVERED : Event.MONITOR_RECOVERED, title, msg, inc.getSeverity());
+        if (type == IncidentType.DOWNTIME) subscriptions.enqueueForMonitor(m.getId(), inc.getId(), "INCIDENT_RESOLVED", "inc:" + inc.getId() + ":resolved", false);
         outbox.enqueue(Queues.EXCHANGE, Queues.RK_INCIDENT, "INCIDENT_RESOLVED",
                 new IncidentLifecycleEvent("INCIDENT_RESOLVED", inc.getId(), m.getOrganizationId(), m.getId(), Instant.now()));
         outbox.uiEvent(m.getOrganizationId(), "INCIDENT_RESOLVED", Map.of("incidentId", inc.getId(), "monitorId", m.getId()));

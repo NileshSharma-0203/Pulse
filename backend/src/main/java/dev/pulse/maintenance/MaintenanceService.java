@@ -58,6 +58,16 @@ public class MaintenanceService {
         return at.isBefore(occurrence.plus(length));
     }
 
+    /** Start of the occurrence covering {@code at} (the window start for one-off windows). */
+    public static Instant occurrenceStart(MaintenanceWindow w, Instant at) {
+        Map<String, Object> rc = w.getRecurrenceConfig();
+        String freq = rc == null ? null : (String) rc.get("frequency");
+        if (freq == null || at.isBefore(w.getStartsAt())) return w.getStartsAt();
+        Duration period = "WEEKLY".equals(freq) ? Duration.ofDays(7) : Duration.ofDays(1);
+        long k = Duration.between(w.getStartsAt(), at).toMillis() / period.toMillis();
+        return w.getStartsAt().plus(period.multipliedBy(k));
+    }
+
     @Transactional(readOnly = true)
     public boolean inMaintenance(UUID monitorId, Instant at) {
         return repo.candidatesForMonitor(monitorId, at).stream().anyMatch(w -> covers(w, at));
