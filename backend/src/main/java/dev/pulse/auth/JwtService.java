@@ -46,6 +46,7 @@ public class JwtService {
                 .claim("email", email)
                 .id(UUID.randomUUID().toString())
                 .issuedAt(Date.from(now))
+                .claim("iat_ms", now.toEpochMilli()) // millisecond precision for revocation checks
                 .expiration(Date.from(now.plus(props.security().accessTokenTtl())))
                 .signWith(key)
                 .compact();
@@ -61,8 +62,10 @@ public class JwtService {
                     .clockSkewSeconds(30).build()
                     .parseSignedClaims(token).getPayload();
             if (c.getIssuedAt() == null || c.getExpiration() == null) return Optional.empty();
+            Long iatMs = c.get("iat_ms", Long.class);
+            java.time.Instant issued = iatMs != null ? java.time.Instant.ofEpochMilli(iatMs) : c.getIssuedAt().toInstant();
             return Optional.of(new PulsePrincipal(UUID.fromString(c.getSubject()), c.get("email", String.class),
-                    null, null, java.util.Set.of(), c.getIssuedAt().toInstant()));
+                    null, null, java.util.Set.of(), issued));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }

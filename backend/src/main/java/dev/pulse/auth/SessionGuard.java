@@ -46,10 +46,10 @@ public class SessionGuard {
 
     /** Revokes every access token issued so far for this user. */
     public void revokeAll(UUID userId) {
-        // Second precision: JWT iat is in whole seconds, so a token issued later in the same
-        // second as the revocation must still be accepted.
+        // Millisecond precision on both sides (tokens carry an iat_ms claim), so tokens issued
+        // before the revocation are rejected and tokens issued right after it are accepted.
         jdbc.update("UPDATE users SET sessions_valid_after = ? WHERE id = ?",
-                java.sql.Timestamp.from(Instant.now().truncatedTo(ChronoUnit.SECONDS)), userId);
+                java.sql.Timestamp.from(Instant.now().truncatedTo(ChronoUnit.MILLIS)), userId);
         invalidate(userId);
     }
 
