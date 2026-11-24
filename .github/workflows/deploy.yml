@@ -1,0 +1,96 @@
+name: Deploy
+
+# main → build, push to ECR, deploy staging, smoke test.
+# Production is a manual promotion of an already-tested image tag, gated by the
+# "production" GitHub environment (configure required reviewers in repo settings).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Image tag (commit SHA) to promote to production"
+        required: true
+
+permissions:
+  id-token: write   # OIDC → AWS, no long-lived keys
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  ECR_BACKEND: pulse-server
+  ECR_FRONTEND: pulse-frontend
+
+jobs:
+  build:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v3
+      - name: Build & push backend
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_BACKEND }}:${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+      - name: Build & push frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_FRONTEND }}:${{ github.sha }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+      - name: Scan pushed backend image
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_BACKEND }}:${{ github.sha }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  staging:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: staging
+    concurrency: deploy-staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Deploy
+        run: ./scripts/deploy-ecs.sh staging ${{ needs.build.outputs.tag }}
+      - name: Smoke test
+        run: ./scripts/smoke-test.sh "${{ vars.STAGING_URL }}"
+
+  production:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: deploy-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Deploy (rolling, circuit breaker auto-rollback)
+        run: ./scripts/deploy-ecs.sh production ${{ inputs.image_tag }}
+      - name: Smoke test
+        run: ./scripts/smoke-test.sh "${{ vars.PRODUCTION_URL }}"
+      - name: Roll back on failure
+        if: failure()
+        run: ./scripts/deploy-ecs.sh production --rollback

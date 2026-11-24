@@ -1,0 +1,101 @@
+package dev.pulse.common;
+
+import dev.pulse.config.PulseProperties;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.HexFormat;
+import javax.crypto.Cipher;
+import javax.crypto.Mac;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+/**
+ * AES-256-GCM envelope for secrets at rest (monitor headers, webhook URLs), plus hashing and
+ * secure token helpers. Ciphertext layout: [version:1][iv:12][ciphertext+tag].
+ */
+@Component
+public class Crypto {
+    private static final Logger log = LoggerFactory.getLogger(Crypto.class);
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final byte VERSION = 1;
+    private final SecretKeySpec key;
+
+    public Crypto(PulseProperties props) {
+        String configured = props.security().encryptionKey();
+        byte[] raw;
+        if (configured == null || configured.isBlank()) {
+            log.warn("ENCRYPTION_KEY is not set: using an ephemeral key. Encrypted data will be unreadable after restart. "
+                    + "Never run like this in production.");
+            raw = new byte[32];
+            RANDOM.nextBytes(raw);
+        } else {
+            raw = Base64.getDecoder().decode(configured.trim());
+            if (raw.length != 32) throw new IllegalStateException("ENCRYPTION_KEY must be 32 bytes, base64-encoded");
+        }
+        this.key = new SecretKeySpec(raw, "AES");
+    }
+
+    public byte[] encrypt(String plaintext) {
+        try {
+            byte[] iv = new byte[12];
+            RANDOM.nextBytes(iv);
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, iv));
+            byte[] ct = c.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
+            return ByteBuffer.allocate(1 + iv.length + ct.length).put(VERSION).put(iv).put(ct).array();
+        } catch (Exception e) {
+            throw new IllegalStateException("Encryption failed", e);
+        }
+    }
+
+    public String decrypt(byte[] blob) {
+        try {
+            ByteBuffer buf = ByteBuffer.wrap(blob);
+            if (buf.get() != VERSION) throw new IllegalStateException("Unknown ciphertext version");
+            byte[] iv = new byte[12];
+            buf.get(iv);
+            byte[] ct = new byte[buf.remaining()];
+            buf.get(ct);
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, iv));
+            return new String(c.doFinal(ct), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            throw new IllegalStateException("Decryption failed", e);
+        }
+    }
+
+    public static String sha256Hex(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public static String hmacSha256Hex(String secret, String body) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return HexFormat.of().formatHex(mac.doFinal(body.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** URL-safe random token with {@code bytes} bytes of entropy. */
+    public static String randomToken(int bytes) {
+        byte[] b = new byte[bytes];
+        RANDOM.nextBytes(b);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+    }
+
+    public static boolean constantTimeEquals(String a, String b) {
+        return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
+    }
+}

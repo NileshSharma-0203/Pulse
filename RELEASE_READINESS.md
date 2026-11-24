@@ -1,0 +1,48 @@
+# Pulse release candidate 2 — local hardening and verification ledger
+
+**Status: NOT a certified production-ready release.** This candidate preserves the supplied application and adds source-level hardening and verification infrastructure. Do not expose unrestricted public signup or provision AWS from this candidate before the release gates pass.
+
+## Changes in this candidate
+
+### Security and abuse protection
+- Restrict cross-origin redirects when a monitor supplies custom headers, a body or a non-GET/HEAD method; same-origin redirects and credential-free GET/HEAD redirects remain supported.
+- Validate DNS monitor destinations through the same SSRF guard; reject empty/unqualified hostnames in strict mode; improve IP literal classification and validate SSL destination ports.
+- Global monitor capacity is configurable (default 1,000) and checked under a PostgreSQL transaction-scoped advisory lock, including duplicate creation. This also serializes plan-capacity checks for create/duplicate. The default counts all monitors, including paused ones.
+- Redis-backed shared fixed-window limits for all monitoring checks (6,000/minute) and destination host keys (120/minute); bounded striped per-worker concurrency; heartbeat request limits. These are conservative defaults, not measured capacity. Throttled executions are marked failed at the execution layer and do not create artificial endpoint failures. Hostname aliases, redirects, alternate IP representations and fixed-window boundary bursts are not fully covered; distributed destination-level connection admission control is still needed for a public service.
+- Authenticated writes, notification admission and monitoring checks now fail closed when Redis is unavailable. Authenticated GET/HEAD requests can explicitly fail open for read availability. Notification admission failure currently suppresses the delivery; distinguish quota exhaustion from infrastructure failure and implement durable retry before public launch.
+- Reject placeholder JWT secrets and non-HTTPS public URLs in staging/production. Reduce potentially sensitive exception content in notification and HTTP failure messages. Add webhook deadline and avoid deliberately draining untrusted response bodies.
+- Add enforcing frame/object/base CSP restrictions and a fuller report-only CSP for the Next.js frontend. The latter is not an enforced script policy; nonce/hash-based enforcement needs real-browser testing.
+- Preserve the private/proprietary notice from the previous candidate and expanded secret exclusion patterns. Third-party licenses and previously granted rights still apply; ownership must be confirmed by the rights holder.
+
+### Network-level defense in depth
+- Add dedicated AWS worker/notifier execution subnets, route associations, security group without unsolicited ingress, and NACL rules restricting ordinary private-network outbound access. Explicit PostgreSQL, Redis and AMQPS traffic to private datastore subnet ranges is permitted; datastore security group allows the dedicated execution group. Public TCP is still allowed to support monitor types, SMTP and AWS service access.
+- This is an **unvalidated Terraform draft**, not a demonstrated isolation boundary. AWS NACLs/security groups cannot reliably filter certain platform-reserved DNS/metadata services; tasks still have access to their authorized datastore ports and use existing shared credentials. The design does not provide process-level separation between outbound requests and control-plane/database access, independent credentials per role, or an isolated egress proxy. Verify AWS route/NACL behavior, IAM, task metadata, DNS, ECR, SMTP, monitoring and webhook connectivity in a disposable staging deployment before launch. Do not describe this as complete SSRF protection.
+
+### Reliability
+- Add Flyway V2 migration for latest processed scheduled timestamp. Older scheduled results are retained as history but cannot replace newer state even if they finish later; terminal/cancelled/expired executions and mismatched monitor IDs are rejected by the result claim. Existing data is backfilled when its execution/history records are still retained.
+- Add Testcontainers scenarios for out-of-order results and concurrent global quota enforcement. Add WireMock redirect credential regression and origin comparisons; expand Redis outage tests.
+- Important known limitation: worker execution admission still accepts RUNNING tasks for crash recovery. Simultaneous redelivery may execute a target twice; notification delivery can also duplicate in the gap between external delivery and database commit. A distributed execution lease/fencing design, idempotency and controlled crash tests are required. Do not claim exactly-once outbound requests or notifications.
+
+### Frontend and delivery
+- Retain previous muted teal/light themes, Focus Mode and SSE changes. Add real workspace Quick Search (Cmd/Ctrl+K) across navigation, monitors and up to 50 active incidents, with query errors visible. Prioritize unhealthy monitors; surface stale monitoring in overview. Use a composed latency chart for average plus p95, without fabricated data.
+- Extend Playwright journey through monitor pause/resume/edit/delete, Focus Mode, theme switching, search and sign-out. Add a Docker-backed browser CI job and bootstrap Terraform validation. Actual browser tests and visual inspection remain pending.
+- Add `scripts/verify-release.sh` for full local Maven, npm, Docker, Playwright, Terraform validation and backup/restore checks. It never applies Terraform or pushes code. Add `scripts/verify-source-java.sh` for dependency-free Java parsing and isolated logic smoke assertions. Preserve existing backup/restore scripts.
+
+## Verification actually executed in this environment
+- Java 21 parser: 102 backend Java source/test files parsed, zero syntax errors. This is NOT a full Java compile or dependency check.
+- TypeScript compiler parser: 61 TypeScript/TSX files parsed, zero syntax errors. This is NOT a full TypeScript type check.
+- Isolated JDK smoke harness: 33 assertions passed against the actual SSRF address/URL logic, histogram and incident state machine. Only two minimal Spring annotation stubs were used; no Spring container, network sockets to external destinations, database or broker was exercised. This is not a count of passing JUnit tests.
+- JSON/YAML/XML parsing, shell syntax, Node config syntax, archive integrity, and narrow credential-pattern screening performed (see TEST_REPORT.md).
+- Full release verification invoked and stopped at prerequisites: Docker, Maven and Terraform missing; npm/Maven registry DNS lookups returned no addresses. No complete builds, Spring integration tests, live Playwright run, Terraform validation, dependency/container scans, backups/restores, load tests or AWS provisioning performed here.
+- Previous developer reported 84 backend unit, 12 integration and 23 frontend tests passing and 55% lines/37% branches on an earlier version. Those counts/coverage are historical, not this candidate's results.
+
+## Release gates still required
+1. Run `./scripts/verify-release.sh` on the original Docker-capable development environment. Fix any compile, migration, dependency or test failures. Do not call the candidate stable merely because syntax checks pass.
+2. Run full security review, dependency/container vulnerability scans including unfixed findings, and validate actual network boundaries in staging. Verify TLS/SSRF redirects, DNS rebinding, private/reserved destinations, credentials, all tenant routes, registration abuse, heartbeat and notification controls. Finish destination-level admission and worker execution fencing; protect public API/status routes against abuse. Audit OAuth with real provider configuration. Verify production CSP. Add MFA before broad public release if practical.
+3. Expand and execute meaningful tests for crash/restart, database/broker/Redis failure, recovery, retries and DLQ handling, notification semantics, maintenance, analytics, authorization and backup integrity. Achieve 80% critical-module branch coverage; report overall coverage separately. The new integration tests do not replace these fault-injection scenarios.
+4. Run full browser workflow tests and visually refine every existing page at desktop/mobile sizes; check accessibility and contrast, keyboard navigation and the final reference design. This release improves the existing UI but is not a pixel-matched implementation of the concept art. No fake topology/AI/deployment modules are added.
+5. Execute k6 benchmarks on authorized local targets, compare 1/2/3 workers, report actual latency, throughput, resource usage and failures. Current host-key quotas will constrain single-target load tests by design; tune only in an isolated test environment and report settings. No performance claims until measured.
+6. Verify database backup/restoration, populated migration, Prometheus/Grafana, alarms, and CI/CD including Terraform formatting/validation and image scans. Verify AWS on an authorized budget separately. Terraform validation alone is not production verification.
+7. Finalize feature matrix and documentation using observed test evidence. Keep private, do not push a public repository. Tag `pulse-v1.0.0` only after required local release checks pass; this snapshot is a candidate only.
+
+Deferred from current scope: Stripe billing, multi-region, private agents, status subscriptions, Sentry, advanced FaultLens features; MFA is not implemented. No domain, cloud account, payment, API key or personal credential is needed for source-level work. Real deployment requires user-authorized configuration later.

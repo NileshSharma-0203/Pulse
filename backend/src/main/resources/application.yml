@@ -1,0 +1,158 @@
+spring:
+  http:
+    converters:
+      preferred-json-mapper: jackson2
+  application:
+    name: pulse
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/pulse}
+    username: ${DATABASE_USERNAME:pulse}
+    password: ${DATABASE_PASSWORD:pulse}
+    hikari:
+      maximum-pool-size: ${DATABASE_POOL_SIZE:15}
+      minimum-idle: 2
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+        jdbc.batch_size: 50
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    virtual-host: ${RABBITMQ_VHOST:/}
+    ssl:
+      enabled: ${RABBITMQ_SSL:false}
+    publisher-confirm-type: simple
+    publisher-returns: true
+    listener:
+      simple:
+        acknowledge-mode: auto
+        default-requeue-rejected: false
+        prefetch: ${WORKER_PREFETCH:20}
+        retry:
+          enabled: true
+          max-retries: 2
+          initial-interval: 1s
+          multiplier: 3
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379}
+      timeout: 2s
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+  servlet:
+    multipart:
+      enabled: false
+  mvc:
+    async:
+      request-timeout: -1
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  # Tomcat RemoteIpValve: trusts X-Forwarded-For only from internal proxies (ALB, Next.js),
+  # so clients cannot spoof their IP to bypass rate limits.
+  forward-headers-strategy: native
+  tomcat:
+    max-swallow-size: 1MB
+    max-http-form-post-size: 256KB
+
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:}
+  level:
+    dev.pulse: INFO
+    org.springframework.amqp.rabbit.listener: WARN
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  health:
+    mail:
+      enabled: false
+  tracing:
+    export:
+      enabled: ${TRACING_ENABLED:false}
+    sampling:
+      probability: ${TRACING_SAMPLE_RATE:0.1}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+  metrics:
+    tags:
+      application: pulse
+      role: ${PULSE_ROLES:all}
+
+springdoc:
+  api-docs:
+    path: /api/v1/openapi.json
+  swagger-ui:
+    path: /api/docs
+
+pulse:
+  # Comma-separated roles this process runs: api, scheduler, worker, incident, notifier, maintenance
+  roles: ${PULSE_ROLES:api,scheduler,worker,incident,notifier,maintenance}
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:3000}
+  allowed-origins: ${ALLOWED_ORIGINS:http://localhost:3000}
+  region: ${MONITORING_REGION:us-east-1}
+  # Plan given to new organizations. FREE for SaaS; TEAM is convenient for self-hosting.
+  default-plan: ${DEFAULT_PLAN:FREE}
+  security:
+    jwt-secret: ${JWT_SECRET:}
+    access-token-ttl: 15m
+    refresh-token-ttl: 30d
+    cookie-secure: ${COOKIE_SECURE:false}
+    encryption-key: ${ENCRYPTION_KEY:}
+  oauth:
+    google-client-id: ${GOOGLE_CLIENT_ID:}
+    google-client-secret: ${GOOGLE_CLIENT_SECRET:}
+    github-client-id: ${GITHUB_CLIENT_ID:}
+    github-client-secret: ${GITHUB_CLIENT_SECRET:}
+  mail:
+    from: ${MAIL_FROM:Pulse <alerts@pulse.local>}
+  rate-limit:
+    login-per-minute: 10
+    api-per-minute: ${API_RATE_LIMIT:600}
+  monitoring:
+    # NEVER enable in production. Allows loopback/private targets for local development and tests.
+    allow-private-targets: ${ALLOW_PRIVATE_TARGETS:false}
+    allowed-ports: 80,443,8080,8443
+    max-redirects: 5
+    max-response-bytes: 1048576
+    worker-concurrency: ${WORKER_CONCURRENCY:16}
+    per-host-concurrency: 4
+    scheduler-batch-size: 500
+    global-monitor-limit: ${GLOBAL_MONITOR_LIMIT:1000}
+    global-checks-per-minute: ${GLOBAL_CHECKS_PER_MINUTE:6000}
+    destination-checks-per-minute: ${DESTINATION_CHECKS_PER_MINUTE:120}
+  retention:
+    raw-days: 35

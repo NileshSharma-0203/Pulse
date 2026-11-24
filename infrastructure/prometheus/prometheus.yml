@@ -1,0 +1,7 @@
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: pulse
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["api:8080", "scheduler:8080", "worker:8080", "incident:8080", "notifier:8080"]
