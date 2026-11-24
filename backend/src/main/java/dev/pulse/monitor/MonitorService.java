@@ -298,8 +298,8 @@ public class MonitorService {
     }
 
     /**
-     * Platform-wide abuse limits on top of plan limits: monitors per user (across organizations),
-     * total active monitors, and monitors per destination host per organization (prevents using
+     * Platform-wide abuse limits on top of plan limits (the global cap is enforced separately under an
+     * advisory lock): monitors per user (across organizations) and monitors per destination host per organization (prevents using
      * Pulse to multiply traffic at a third party).
      */
     void enforcePlatformQuotas(OrgAccess.Context ctx, Monitor m, boolean creating) {
@@ -308,13 +308,6 @@ public class MonitorService {
             Long mine = jdbc.queryForObject("SELECT count(*) FROM monitors WHERE created_by = ?", Long.class, ctx.userId());
             if (mine != null && mine >= abuse.maxMonitorsPerUser()) {
                 throw ApiException.planLimit("You have reached the limit of " + abuse.maxMonitorsPerUser() + " monitors per user");
-            }
-        }
-        if (creating) {
-            Long active = jdbc.queryForObject("SELECT count(*) FROM monitors WHERE is_active", Long.class);
-            if (active != null && active >= abuse.maxActiveMonitorsGlobal()) {
-                throw new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "capacity",
-                        "Pulse is at monitoring capacity; please try again later");
             }
         }
         if (m.getTargetHost() != null) {
@@ -352,11 +345,6 @@ public class MonitorService {
         if (!m.isActive()) {
             if (repo.countByOrganizationId(ctx.orgId()) > ctx.org().getPlan().maxMonitors) {
                 throw ApiException.planLimit("Monitor limit exceeded for your plan");
-            }
-            Long active = jdbc.queryForObject("SELECT count(*) FROM monitors WHERE is_active", Long.class);
-            if (active != null && active >= props.abuse().maxActiveMonitorsGlobal()) {
-                throw new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "capacity",
-                        "Pulse is at monitoring capacity; please try again later");
             }
             m.setActive(true);
             m.setCurrentStatus(MonitorStatus.PENDING);

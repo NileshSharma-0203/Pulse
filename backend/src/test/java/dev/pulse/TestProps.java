@@ -15,6 +15,6 @@ public final class TestProps {
                 new PulseProperties.RateLimit(10, 600),
                 new PulseProperties.Monitoring(allowPrivate, Set.of(80, 443, 8080, 8443), 5, 1_048_576, 4, 4, 100),
                 new PulseProperties.Retention(35),
-                new PulseProperties.Abuse(200, 20000, 10, 120, 20000), List.of("admin@pulse.test"));
+                new PulseProperties.Abuse(200, 10, 20000), List.of("admin@pulse.test"));
     }
 }

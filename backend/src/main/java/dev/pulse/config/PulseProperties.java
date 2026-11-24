@@ -39,8 +39,9 @@ public record PulseProperties(
     public record Retention(int rawDays) {}
 
     /** Platform-wide abuse and overload limits (on top of per-plan limits). */
-    public record Abuse(int maxMonitorsPerUser, int maxActiveMonitorsGlobal, int maxMonitorsPerDestinationPerOrg,
-                        int destinationRequestsPerMinute, int maxExecutionQueueDepth) {}
+    /** Per-user / per-destination quotas and scheduler backpressure. (The global monitor cap and
+     *  global/destination check rates live under pulse.monitoring.) */
+    public record Abuse(int maxMonitorsPerUser, int maxMonitorsPerDestinationPerOrg, int maxExecutionQueueDepth) {}
 
     public boolean isPlatformAdmin(String email) {
         return email != null && platformAdminEmails != null

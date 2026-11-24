@@ -160,10 +160,7 @@ pulse:
     raw-days: 35
   abuse:
     max-monitors-per-user: ${MAX_MONITORS_PER_USER:200}
-    max-active-monitors-global: ${MAX_ACTIVE_MONITORS_GLOBAL:20000}
     max-monitors-per-destination-per-org: ${MAX_MONITORS_PER_DESTINATION:10}
-    # Across ALL organizations: protects third parties from being hammered via Pulse.
-    destination-requests-per-minute: ${DESTINATION_REQUESTS_PER_MINUTE:120}
     # Scheduler stops enqueuing when the execution queue is this deep (overload protection).
     max-execution-queue-depth: ${MAX_EXECUTION_QUEUE_DEPTH:20000}
   # Emails allowed to use /api/v1/admin (suspension, kill switches, usage). Must also be verified users.
