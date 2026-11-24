@@ -1,19 +1,23 @@
 # syntax=docker/dockerfile:1.7
+ARG NODE_IMAGE=docker.io/library/node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
 
-FROM node:22-alpine AS deps
+FROM ${NODE_IMAGE} AS deps
 WORKDIR /srv/pulse
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 
-FROM node:22-alpine AS build
+FROM ${NODE_IMAGE} AS build
 WORKDIR /srv/pulse
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /srv/pulse/node_modules ./node_modules
 COPY . .
 RUN npm run build
 
-FROM node:22-alpine AS runtime
+FROM ${NODE_IMAGE} AS runtime
 WORKDIR /srv/pulse
+ARG PULSE_VERSION=local
+LABEL org.opencontainers.image.title="pulse-frontend" org.opencontainers.image.version="${PULSE_VERSION}" \
+      org.opencontainers.image.licenses="LicenseRef-Proprietary"
 
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

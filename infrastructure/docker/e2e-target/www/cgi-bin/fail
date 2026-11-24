@@ -1,0 +1,2 @@
+#!/bin/sh
+printf 'Status: 503 Service Unavailable\r\nContent-Type: text/plain\r\n\r\nsimulated failure\n'
