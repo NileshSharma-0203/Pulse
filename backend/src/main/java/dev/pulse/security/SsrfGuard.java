@@ -72,6 +72,11 @@ public class SsrfGuard {
             throw new IllegalArgumentException("Destination host is not allowed");
         }
         // Literal IPs (including decimal/octal/hex encodings, which InetAddress normalizes) are checked directly.
+        // Leading-zero octets ("0177.0.0.1") are octal to curl/browsers but decimal to Java. Pulse would
+        // connect to the decimal address (no bypass), but such literals are ambiguous; reject them.
+        if (host.matches("^[0-9.]+$") && host.matches("(^|.*\\.)0[0-9].*")) {
+            throw new IllegalArgumentException("Ambiguous IP address literal (leading zeros) is not allowed");
+        }
         if (looksLikeIpLiteral(host)) {
             try {
                 InetAddress addr = InetAddress.getByName(host);

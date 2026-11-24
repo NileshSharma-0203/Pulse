@@ -128,6 +128,13 @@ public class Crypto {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
     }
 
+    /** Base64 of 32 random bytes: the ENCRYPTION_KEY format. */
+    public static String randomBase64Key() {
+        byte[] b = new byte[32];
+        RANDOM.nextBytes(b);
+        return Base64.getEncoder().encodeToString(b);
+    }
+
     public static boolean constantTimeEquals(String a, String b) {
         return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
     }
