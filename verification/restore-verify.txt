@@ -1,0 +1,13 @@
+# scripts/restore.sh --verify latest  2026-11-25T00:39:00Z
+==> latest backup: backups/pulse-20261125T003851Z.dump
+==> checksum OK
+  flyway_version=5
+  failed_migrations=0
+  users=10
+  organizations=10
+  monitors=6
+  health_checks=29
+  incidents=4
+  orphan_monitors=0
+  orphan_members=0
+==> restore verified in disposable database pulse_restore_1795567140_20278 (dropped afterwards)

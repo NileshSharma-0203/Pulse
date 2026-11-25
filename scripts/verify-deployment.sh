@@ -9,7 +9,7 @@ for c in $(compose ps -q); do
   [[ "$state" == "running healthy" || "$state" == "running " ]] && ok "$name ($state)" || bad "$name ($state)"
 done
 log "Backend roles share one image"
-ids=$(for s in api scheduler worker incident notifier; do compose ps -q "$s" | xargs -r docker inspect -f '{{.Image}}'; done | sort -u)
+ids=$(for s in api scheduler worker incident notifier; do for c in $(compose ps -q "$s"); do docker inspect -f '{{.Image}}' "$c"; done; done | sort -u)
 n=$(printf '%s\n' "$ids" | grep -c . || true)
 [[ "$n" == 1 ]] && ok "all backend roles run ${ids:7:12}" || bad "backend roles run $n different images: $(echo $ids)"
 log "Runtime hardening"

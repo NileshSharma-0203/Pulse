@@ -344,3 +344,23 @@ export interface AdminUsage {
   topDestinations: { target_host: string; monitors: number; organizations: number; requests_per_hour: number }[];
   recentActions: { admin_email: string; action: string; target_type: string; target_id: string | null; reason: string | null; created_at: string }[];
 }
+
+/** FaultLens v1 — experimental, rule-based diagnosis (see docs/features/faultlens.md). */
+export interface FaultLensFinding {
+  kind: "FAILURE_LOCATION" | "MIXED_FAILURES" | "INTERMITTENT" | "LATENCY_REGRESSION";
+  phase: "DNS" | "CONNECTION" | "TLS" | "SERVER" | "RESPONSE" | "CONFIGURATION" | "HEARTBEAT" | "UNKNOWN";
+  title: string;
+  detail: string;
+  confidence: "LOW" | "MEDIUM" | "HIGH";
+  evidence: Record<string, unknown>;
+}
+
+export interface FaultLensReport {
+  experimental: boolean;
+  from: string | null;
+  to: string | null;
+  checks: number;
+  failures: number;
+  findings: FaultLensFinding[];
+  method: string;
+}

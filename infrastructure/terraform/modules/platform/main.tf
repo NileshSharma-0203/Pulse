@@ -93,20 +93,20 @@ resource "aws_security_group" "execution" {
 }
 
 module "data" {
-  source                   = "../data"
-  name                     = local.name
-  vpc_id                   = module.network.vpc_id
-  subnet_ids               = module.network.private_subnet_ids
-  app_security_group_id    = aws_security_group.app.id
+  source                      = "../data"
+  name                        = local.name
+  vpc_id                      = module.network.vpc_id
+  subnet_ids                  = module.network.private_subnet_ids
+  app_security_group_id       = aws_security_group.app.id
   execution_security_group_id = aws_security_group.execution.id
-  db_instance_class        = var.db_instance_class
-  db_allocated_storage     = var.db_allocated_storage
-  db_multi_az              = var.environment == "production"
-  db_backup_retention_days = var.environment == "production" ? 14 : 3
-  redis_node_type          = var.redis_node_type
-  mq_instance_type         = var.mq_instance_type
-  mq_deployment_mode       = var.environment == "production" ? "CLUSTER_MULTI_AZ" : "SINGLE_INSTANCE"
-  deletion_protection      = var.environment == "production"
+  db_instance_class           = var.db_instance_class
+  db_allocated_storage        = var.db_allocated_storage
+  db_multi_az                 = var.environment == "production"
+  db_backup_retention_days    = var.environment == "production" ? 14 : 3
+  redis_node_type             = var.redis_node_type
+  mq_instance_type            = var.mq_instance_type
+  mq_deployment_mode          = var.environment == "production" ? "CLUSTER_MULTI_AZ" : "SINGLE_INSTANCE"
+  deletion_protection         = var.environment == "production"
 }
 
 # ── Secrets ──
@@ -394,12 +394,15 @@ locals {
     GOOGLE_CLIENT_SECRET = "${aws_secretsmanager_secret.app.arn}:GOOGLE_CLIENT_SECRET::"
     GITHUB_CLIENT_SECRET = "${aws_secretsmanager_secret.app.arn}:GITHUB_CLIENT_SECRET::"
   }
+  # DB connection budget at maximum scale = sum(max tasks x pool). Production: 6x10 + 5 + 10x8 + 3x8 + 2x5 = 179;
+  # staging: 3x10 + 5 + 2x8 + 3x8 + 2x5 = 85. Keep it below the RDS instance's max_connections
+  # (memory-based default; db.t4g.micro is the tightest) when changing counts or pools.
   services = {
-    api       = { roles = "api", cpu = var.api_cpu, memory = var.api_memory, count = var.api_count, max = var.api_count * 3, tg = aws_lb_target_group.api.arn, flyway = "true" }
-    scheduler = { roles = "scheduler,maintenance", cpu = 512, memory = 1024, count = 1, max = 1, tg = null, flyway = "false" }
-    worker    = { roles = "worker", cpu = var.worker_cpu, memory = var.worker_memory, count = var.worker_min, max = var.worker_max, tg = null, flyway = "false" }
-    incident  = { roles = "incident", cpu = 512, memory = 1024, count = 1, max = 3, tg = null, flyway = "false" }
-    notifier  = { roles = "notifier", cpu = 256, memory = 1024, count = 1, max = 2, tg = null, flyway = "false" }
+    api       = { roles = "api", pool = 10, cpu = var.api_cpu, memory = var.api_memory, count = var.api_count, max = var.api_count * 3, tg = aws_lb_target_group.api.arn, flyway = "true" }
+    scheduler = { roles = "scheduler,maintenance", pool = 5, cpu = 512, memory = 1024, count = 1, max = 1, tg = null, flyway = "false" }
+    worker    = { roles = "worker", pool = 8, cpu = var.worker_cpu, memory = var.worker_memory, count = var.worker_min, max = var.worker_max, tg = null, flyway = "false" }
+    incident  = { roles = "incident", pool = 8, cpu = 512, memory = 1024, count = 1, max = 3, tg = null, flyway = "false" }
+    notifier  = { roles = "notifier", pool = 5, cpu = 256, memory = 1024, count = 1, max = 2, tg = null, flyway = "false" }
   }
 }
 
@@ -416,7 +419,7 @@ module "backend_services" {
   min_count          = each.value.count
   max_count          = each.value.max
   scale_on_cpu       = each.value.max > each.value.count ? 60 : 0
-  environment        = merge(local.backend_env, { PULSE_ROLES = each.value.roles, FLYWAY_ENABLED = each.value.flyway })
+  environment        = merge(local.backend_env, { PULSE_ROLES = each.value.roles, FLYWAY_ENABLED = each.value.flyway, DATABASE_POOL_SIZE = tostring(each.value.pool) })
   secrets            = local.backend_secrets
   subnet_ids         = contains(["worker", "notifier"], each.key) ? module.network.execution_subnet_ids : module.network.private_subnet_ids
   security_group_ids = [contains(["worker", "notifier"], each.key) ? aws_security_group.execution.id : aws_security_group.app.id]

@@ -51,3 +51,13 @@ describe("two-factor inputs", () => {
     expect(done).toHaveBeenCalled();
   });
 });
+
+import { FindingItem } from "@/features/faultlens";
+describe("FaultLens finding", () => {
+  it("shows confidence and the evidence behind a finding", () => {
+    render(<ul><FindingItem f={{ kind: "FAILURE_LOCATION", phase: "SERVER", title: "The server answers with errors or too slowly", detail: "5xx", confidence: "HIGH", evidence: { failures: 27, httpStatuses: { "503": 25 } } }} /></ul>);
+    expect(screen.getByText("high confidence")).toBeInTheDocument();
+    expect(screen.getByText("failures: 27")).toBeInTheDocument();
+    expect(screen.getByText("http statuses: 503 25")).toBeInTheDocument();
+  });
+});

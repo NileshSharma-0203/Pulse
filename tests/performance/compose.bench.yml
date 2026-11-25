@@ -1,0 +1,29 @@
+# Benchmark-only override: gives the local test target 16 hostnames so checks spread across
+# per-host concurrency stripes like real multi-tenant traffic. Never used outside benchmarks.
+services:
+  e2e-target:
+    networks:
+      egress:
+        aliases:
+          - target-01
+          - target-02
+          - target-03
+          - target-04
+          - target-05
+          - target-06
+          - target-07
+          - target-08
+          - target-09
+          - target-10
+          - target-11
+          - target-12
+          - target-13
+          - target-14
+          - target-15
+          - target-16
+  # All 16 aliases are one container, so the anti-abuse cap of 120 checks/min per destination
+  # (production default, unchanged) would measure the throttle instead of the pipeline.
+  # Raised here for the benchmark only.
+  worker:
+    environment:
+      DESTINATION_CHECKS_PER_MINUTE: "100000"

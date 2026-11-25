@@ -72,7 +72,7 @@ class SecurityIT extends IntegrationTestSupport {
                 new String[]{"GET", o + "/monitors/" + aliceMonitor}, new String[]{"PATCH", o + "/monitors/" + aliceMonitor},
                 new String[]{"DELETE", o + "/monitors/" + aliceMonitor}, new String[]{"POST", o + "/monitors/" + aliceMonitor + "/pause"},
                 new String[]{"POST", o + "/monitors/" + aliceMonitor + "/check"}, new String[]{"GET", o + "/monitors/" + aliceMonitor + "/checks"},
-                new String[]{"GET", o + "/monitors/" + aliceMonitor + "/uptime/daily"},
+                new String[]{"GET", o + "/monitors/" + aliceMonitor + "/uptime/daily"}, new String[]{"GET", o + "/monitors/" + aliceMonitor + "/faultlens"},
                 new String[]{"GET", o + "/analytics/overview"}, new String[]{"GET", o + "/analytics/uptime"},
                 new String[]{"GET", o + "/analytics/latency?monitorId=" + aliceMonitor}, new String[]{"GET", o + "/analytics/errors"},
                 new String[]{"GET", o + "/analytics/export?monitorId=" + aliceMonitor},
@@ -91,6 +91,7 @@ class SecurityIT extends IntegrationTestSupport {
         // Eve also cannot reach Alice's objects through her OWN organization id.
         String e = "/organizations/" + eveOrg;
         assertThat(raw("GET", e + "/monitors/" + aliceMonitor, eve, null).getStatusCode().value()).isEqualTo(404);
+        assertThat(raw("GET", e + "/monitors/" + aliceMonitor + "/faultlens", eve, null).getStatusCode().value()).isEqualTo(404);
         assertThat(raw("GET", e + "/incidents/" + aliceIncident, eve, null).getStatusCode().value()).isEqualTo(404);
         assertThat(raw("GET", e + "/status-pages/" + alicePage, eve, null).getStatusCode().value()).isEqualTo(404);
         assertThat(raw("DELETE", e + "/notification-channels/" + aliceChannel, eve, null).getStatusCode().value()).isEqualTo(404);

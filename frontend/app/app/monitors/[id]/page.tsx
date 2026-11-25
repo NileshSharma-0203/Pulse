@@ -17,6 +17,7 @@ import { IncidentStatusBadge, SeverityBadge, StatusBadge } from "@/components/st
 import { formatDateTime, formatDuration, formatInterval, formatMs, formatPercent, humanize, timeAgo } from "@/lib/format";
 import { useToast } from "@/components/ui/toast";
 import { TimingBreakdown } from "@/components/timing-breakdown";
+import { FaultLensCard } from "@/features/faultlens";
 import { cn } from "@/lib/utils";
 
 const RANGES = ["1h", "24h", "7d", "30d", "90d"] as const;
@@ -181,6 +182,7 @@ export default function MonitorDetail() {
               <CardContent><TimingBreakdown check={checks.data[0]} /></CardContent>
             </Card>
           )}
+          {orgId && <FaultLensCard orgId={orgId} monitorId={id} />}
           <Card>
             <CardHeader><CardTitle>Recent incidents</CardTitle></CardHeader>
             <CardContent className="space-y-2">

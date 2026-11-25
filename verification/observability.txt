@@ -1,0 +1,40 @@
+# OTel trace export verification 2026-11-25T00:42:25Z: TRACING_ENABLED=true, OTLP/HTTP -> otel/opentelemetry-collector 0.165.0 (debug exporter)
+batches received: 55
+distinct span names (count):
+    329 task outboxRelay.relay
+     83 task monitorScheduler.tick
+     68 security filterchain before
+     68 security filterchain after
+     68 authorize request
+     66 secured request
+     36 http get /actuator/health/**
+     30 http get /actuator/prometheus
+     18 evalsha
+     17 task statusSubscriptionJobs.deliver
+     16 task monitorScheduler.recoverExpiredLeases
+      5 task eventStreamController.heartbeat
+      3 task mfaService.cleanup
+      3 client
+      2 task statusSubscriptionJobs.maintenanceStarted
+      2 http get
+      1 task monitorScheduler.expireStale
+      1 task dataMaintenanceJobs.rollup
+      1 hello
+resource service.name / role attributes:
+    817 service.name: Str(pulse)
+
+# Prometheus 2026-11-25T00:42:32Z
+pulse worker:8080 up
+pulse incident:8080 up
+pulse notifier:8080 up
+pulse api:8080 up
+pulse scheduler:8080 up
+rabbitmq rabbitmq:15692 up
+rule PulseRoleDown ok inactive
+rule PulseNoChecksExecuted ok inactive
+rule PulseDeadLettering ok inactive
+rule PulseLeasesLost ok inactive
+rule PulseNotificationFailures ok inactive
+rule PulseRabbitQueueBacklog ok inactive
+rule PulseHeapPressure ok inactive
+rule PulseDbPoolExhausted ok inactive

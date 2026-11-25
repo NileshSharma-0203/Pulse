@@ -7,7 +7,7 @@ source "$(dirname "$0")/lib.sh"
 mode=${1:?usage: restore.sh --verify|--live FILE|latest}; file=${2:?backup file or "latest"}
 if [[ "$file" == latest ]]; then file=$(ls -1t backups/pulse-*.dump 2>/dev/null | head -1); [[ -n "$file" ]] || die "no backups in backups/"; log "latest backup: $file"; fi
 test -s "$file" || die "no such backup: $file"
-if [[ -f "$file.sha256" ]]; then ( cd "$(dirname "$file")" && sha256sum -c "$(basename "$file").sha256" >/dev/null ) || die "checksum mismatch"; log "checksum OK"; else warn "no checksum file"; fi
+if [[ -f "$file.sha256" ]]; then ( cd "$(dirname "$file")" && sha256 -c "$(basename "$file").sha256" >/dev/null ) || die "checksum mismatch"; log "checksum OK"; else warn "no checksum file"; fi
 integrity() { # $1 = database
   compose exec -T postgres psql -U pulse -d "$1" -v ON_ERROR_STOP=1 -At <<'SQL'
 SELECT 'flyway_version=' || max(version::int) FROM flyway_schema_history WHERE success;
@@ -45,7 +45,7 @@ case "$mode" in
       compose start api scheduler worker incident notifier frontend; die "live restore failed; previous database reinstated"
     fi
     integrity pulse | sed 's/^/  /'
-    compose start api scheduler worker incident notifier frontend
+    compose up -d --wait api scheduler worker incident notifier frontend
     log "live restore complete. The pre-restore database is kept as 'pulse_previous' until you drop it.";;
   *) die "usage: restore.sh --verify|--live FILE";;
 esac

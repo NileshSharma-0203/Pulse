@@ -1,0 +1,11 @@
+# Upgrade test baseline-clean-source (V1,V2) -> release (V3..V5), 2026-11-25T00:38:47Z
+before (users|orgs|monitors|checks|incidents): 1|1|3|3|1
+flyway 1 core schema
+flyway 2 monitor result order
+flyway 3 security and abuse controls
+flyway 4 two factor and status subscriptions
+flyway 5 execution leases
+after users|orgs|monitors: 10|10|6   (includes rows created afterwards by the E2E journeys; the 1|1|3 seeded rows were verified present)
+ipv6 backfill: http://[2001:db8::10]:8080/health -> 2001:db8::10
+
+RabbitMQ 3.13 -> 4.2 (scripts/upgrade-rabbitmq-4.sh on an existing 3.13 volume): all 8 queues present after upgrade, incident.event.queue kept its 11 messages; broker version 4.2.9.

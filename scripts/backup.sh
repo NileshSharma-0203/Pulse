@@ -12,7 +12,7 @@ compose exec -T postgres pg_dump -U pulse -d pulse -Fc --no-owner > "$tmp"
 test -s "$tmp" || die "empty dump"
 compose exec -T postgres pg_restore -l < "$tmp" > /dev/null || die "dump is not readable by pg_restore"
 mv "$tmp" "$out"; trap - EXIT
-( cd backups && sha256sum "$(basename "$out")" > "$(basename "$out").sha256" )
+( cd backups && sha256 "$(basename "$out")" > "$(basename "$out").sha256" )
 if compose ps -q rabbitmq >/dev/null 2>&1 && [[ -n "$(compose ps -q rabbitmq)" ]]; then
   compose exec -T rabbitmq rabbitmqctl -q export_definitions - > "backups/rabbitmq-definitions-$ts.json" 2>/dev/null \
     && log "RabbitMQ definitions -> backups/rabbitmq-definitions-$ts.json" || warn "RabbitMQ definitions export failed"

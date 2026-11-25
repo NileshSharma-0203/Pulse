@@ -1,0 +1,55 @@
+# scripts/restore.sh --live latest  2026-11-25T00:39:13Z  (sandbox test DB; a monitor was renamed after the backup to prove the restore)
+==> checksum OK
+==> safety backup of the current database
+==> pg_dump -> backups/pulse-20261125T003914Z.dump
+==> RabbitMQ definitions -> backups/rabbitmq-definitions-20261125T003914Z.json
+==> backup complete: backups/pulse-20261125T003914Z.dump (148K), checksum aa95145175bc55bf…
+==> stopping application services (datastores stay up)
+ Container pulseupg-notifier-1 Stopping 
+ Container pulseupg-frontend-1 Stopping 
+ Container pulseupg-scheduler-1 Stopping 
+ Container pulseupg-worker-1 Stopping 
+ Container pulseupg-incident-1 Stopping 
+ Container pulseupg-frontend-1 Stopped 
+ Container pulseupg-scheduler-1 Stopped 
+ Container pulseupg-incident-1 Stopped 
+ Container pulseupg-notifier-1 Stopped 
+ Container pulseupg-worker-1 Stopped 
+ Container pulseupg-api-1 Stopping 
+ Container pulseupg-api-1 Stopped 
+ALTER DATABASE
+CREATE DATABASE
+  flyway_version=5
+  failed_migrations=0
+  users=10
+  organizations=10
+  monitors=6
+  health_checks=29
+  incidents=4
+  orphan_monitors=0
+  orphan_members=0
+ Container pulseupg-postgres-1 Waiting 
+ Container pulseupg-redis-1 Waiting 
+ Container pulseupg-rabbitmq-1 Waiting 
+ Container pulseupg-postgres-1 Healthy 
+ Container pulseupg-redis-1 Healthy 
+ Container pulseupg-rabbitmq-1 Healthy 
+ Container pulseupg-api-1 Starting 
+ Container pulseupg-api-1 Started 
+ Container pulseupg-api-1 Waiting 
+ Container pulseupg-api-1 Healthy 
+ Container pulseupg-worker-1 Starting 
+ Container pulseupg-notifier-1 Starting 
+ Container pulseupg-incident-1 Starting 
+ Container pulseupg-frontend-1 Starting 
+ Container pulseupg-scheduler-1 Starting 
+ Container pulseupg-worker-1 Started 
+ Container pulseupg-notifier-1 Started 
+ Container pulseupg-incident-1 Started 
+ Container pulseupg-frontend-1 Started 
+ Container pulseupg-scheduler-1 Started 
+==> live restore complete. The pre-restore database is kept as 'pulse_previous' until you drop it.
+  ok   API proxy enforces auth (401)
+FAIL deployment verification failed
+# Note: the check above ran while the restarted roles were still in their start period (restore.sh now uses 'up --wait').
+# Re-run of scripts/verify-deployment.sh 30 s later: all checks ok, 'deployment verified'.

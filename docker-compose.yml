@@ -24,6 +24,8 @@ x-hardening: &hardening
   restart: unless-stopped
   logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
 
+# Connection budget: pools are sized per role (api 10, scheduler 5, worker 8, incident 8, notifier 5),
+# i.e. 28 + 8 per worker replica; Postgres allows 100, so up to 8 workers leave room for backups/admin.
 x-backend: &backend
   <<: *hardening
   image: pulse-server:${PULSE_VERSION:-local}
@@ -132,7 +134,7 @@ services:
     build:
       context: ./backend
       args: { PULSE_VERSION: "${PULSE_VERSION:-local}" }
-    environment: { <<: *backend-env, PULSE_ROLES: api }
+    environment: { <<: *backend-env, DATABASE_POOL_SIZE: "10", PULSE_ROLES: api }
     ports: ["127.0.0.1:8080:8080"]
     mem_limit: 640m
     cpus: 2.0
@@ -141,7 +143,7 @@ services:
 
   scheduler:
     <<: *backend
-    environment: { <<: *backend-env, PULSE_ROLES: "scheduler,maintenance", FLYWAY_ENABLED: "false" }
+    environment: { <<: *backend-env, DATABASE_POOL_SIZE: "5", PULSE_ROLES: "scheduler,maintenance", FLYWAY_ENABLED: "false" }
     depends_on: { api: { condition: service_healthy } }
     mem_limit: 448m
     cpus: 1.0
@@ -149,7 +151,7 @@ services:
   # Scale horizontally: docker compose up -d --scale worker=3
   worker:
     <<: *backend
-    environment: { <<: *backend-env, PULSE_ROLES: worker, FLYWAY_ENABLED: "false", WORKER_CONCURRENCY: "32" }
+    environment: { <<: *backend-env, DATABASE_POOL_SIZE: "8", PULSE_ROLES: worker, FLYWAY_ENABLED: "false", WORKER_CONCURRENCY: "32" }
     depends_on: { api: { condition: service_healthy } }
     mem_limit: 576m
     cpus: 2.0
@@ -158,14 +160,14 @@ services:
 
   incident:
     <<: *backend
-    environment: { <<: *backend-env, PULSE_ROLES: incident, FLYWAY_ENABLED: "false" }
+    environment: { <<: *backend-env, DATABASE_POOL_SIZE: "8", PULSE_ROLES: incident, FLYWAY_ENABLED: "false" }
     depends_on: { api: { condition: service_healthy } }
     mem_limit: 448m
     cpus: 1.0
 
   notifier:
     <<: *backend
-    environment: { <<: *backend-env, PULSE_ROLES: notifier, FLYWAY_ENABLED: "false" }
+    environment: { <<: *backend-env, DATABASE_POOL_SIZE: "5", PULSE_ROLES: notifier, FLYWAY_ENABLED: "false" }
     depends_on: { api: { condition: service_healthy } }
     mem_limit: 448m
     cpus: 1.0

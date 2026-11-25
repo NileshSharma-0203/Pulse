@@ -1,0 +1,5 @@
+# terraform fmt -check + validate 2026-11-25T05:47:14Z (Terraform v1.9.8, aws provider 5.80.0 from local mirror, -backend=false, no credentials)
+fmt -check: ok
+bootstrap: Success! The configuration is valid.
+environments/staging: Success! The configuration is valid.
+environments/production: Success! The configuration is valid.

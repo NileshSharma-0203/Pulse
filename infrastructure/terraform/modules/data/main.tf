@@ -11,6 +11,14 @@ variable "db_backup_retention_days" { type = number }
 variable "redis_node_type" { type = string }
 variable "mq_instance_type" { type = string }
 variable "mq_deployment_mode" { type = string }
+# Amazon MQ engine versions and the instance types that support them differ from Docker images.
+# Before raising this (local Docker runs 4.2), check what your region offers:
+#   aws mq describe-broker-engine-types --engine-type RABBITMQ
+# A 3.13 -> 4.x move on Amazon MQ is a major upgrade (enable all feature flags first; test on staging).
+variable "mq_engine_version" {
+  type    = string
+  default = "3.13"
+}
 variable "deletion_protection" { type = bool }
 
 resource "aws_security_group" "data" {
@@ -120,7 +128,7 @@ resource "random_password" "mq" {
 resource "aws_mq_broker" "this" {
   broker_name                = var.name
   engine_type                = "RabbitMQ"
-  engine_version             = "3.13"
+  engine_version             = var.mq_engine_version
   host_instance_type         = var.mq_instance_type
   deployment_mode            = var.mq_deployment_mode
   publicly_accessible        = false

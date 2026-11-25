@@ -1,0 +1,38 @@
+# scripts/verify-deployment.sh  2026-11-25T00:38:44Z  (sandbox, linux/amd64, release images 1.0.0-rc on a database migrated from the clean baseline)
+==> Container health
+  ok   pulseupg-api-1 (running healthy)
+  ok   pulseupg-e2e-target-1 (running healthy)
+  ok   pulseupg-frontend-1 (running healthy)
+  ok   pulseupg-incident-1 (running healthy)
+  ok   pulseupg-mailpit-1 (running healthy)
+  ok   pulseupg-notifier-1 (running healthy)
+  ok   pulseupg-postgres-1 (running healthy)
+  ok   pulseupg-rabbitmq-1 (running healthy)
+  ok   pulseupg-redis-1 (running healthy)
+  ok   pulseupg-scheduler-1 (running healthy)
+  ok   pulseupg-worker-1 (running healthy)
+==> Backend roles share one image
+  ok   all backend roles run afdc9245d6c5
+==> Runtime hardening
+  ok   api runs as uid 100
+  ok   api read-only root filesystem
+  ok   api no-new-privileges
+  ok   worker runs as uid 100
+  ok   worker read-only root filesystem
+  ok   worker no-new-privileges
+  ok   frontend runs as uid 100
+  ok   frontend read-only root filesystem
+  ok   frontend no-new-privileges
+  ok   postgres runs as uid 70
+  ok   postgres read-only root filesystem
+  ok   postgres no-new-privileges
+  ok   redis runs as uid 999
+  ok   redis read-only root filesystem
+  ok   redis no-new-privileges
+==> Published ports
+  ok   only loopback (dev) or 80/443 (prod) published
+==> Application
+  ok   API ready
+  ok   frontend reachable
+  ok   API proxy enforces auth (401)
+==> deployment verified
