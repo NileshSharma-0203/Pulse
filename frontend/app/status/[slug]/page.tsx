@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import type { PublicStatus } from "@/lib/types";
 import { UptimeBars } from "@/components/charts";
 import { StatusDot, statusMeta } from "@/components/status";
+import { SubscribeForm } from "@/features/status-subscribe";
 
 export const revalidate = 30;
 
@@ -111,6 +112,7 @@ export default async function PublicStatusPage({ params }: { params: Promise<{ s
           </ul>
         )}
       </section>
+      <section className="mt-10" aria-label="Subscribe"><SubscribeForm slug={(await params).slug} /></section>
       <footer className="mt-12 text-center text-xs text-muted-foreground">Powered by <Link href="/" className="underline">Pulse</Link> · Updated {fmt(data.generatedAt)}</footer>
     </main>
   );

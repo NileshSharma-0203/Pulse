@@ -1,5 +1,7 @@
 package dev.pulse.it;
 
+import org.springframework.test.annotation.DirtiesContext;
+
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -32,6 +34,9 @@ import org.springframework.boot.test.context.SpringBootTest;
  * verifies. Delivery semantics are AT-LEAST-ONCE with idempotent consumers and fenced execution;
  * nothing here claims exactly-once.
  */
+// Each suite closes its context so cached contexts never keep consuming queues or running jobs
+// against the shared broker/database while the next suite runs.
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ReliabilityIT extends IntegrationTestSupport {

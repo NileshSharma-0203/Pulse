@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, BarChart3, Bell, Search, Globe, KeyRound, LayoutDashboard, LogOut, Menu, Plug, Settings, Siren, Wrench, X } from "lucide-react";
+import { Activity, BarChart3, Bell, Search, Globe, KeyRound, LayoutDashboard, LogOut, Menu, Plug, Settings, ShieldAlert, Siren, Wrench, X } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { OrgProvider, useOrg } from "@/lib/org";
 import { api, errorMessage } from "@/lib/api";
@@ -61,6 +61,9 @@ function Shell({ children }: { children: React.ReactNode }) {
     void data;
   });
   useEffect(() => setOpen(false), [pathname]);
+  // Operators only: the endpoint answers 404 to everyone else, which simply hides the entry.
+  const operator = useQuery({ queryKey: ["admin-usage"], queryFn: () => api("/admin/usage"), retry: false, staleTime: 300_000 });
+  const links = operator.isSuccess ? [...nav, { href: "/app/admin", label: "Platform", icon: ShieldAlert }] : nav;
 
   if (loading) return <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Loading workspace…</div>;
   if (!orgs.length) return <Onboarding />;
@@ -73,7 +76,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         <option value="__new">+ New organization</option>
       </Select>
-      {nav.map((n) => {
+      {links.map((n) => {
         const active = n.href === "/app" ? pathname === "/app" : pathname.startsWith(n.href);
         return (
           <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined}

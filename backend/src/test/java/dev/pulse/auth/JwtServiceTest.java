@@ -65,4 +65,29 @@ class JwtServiceTest {
     void shortSecretIsRefused() {
         assertThatThrownBy(() -> jwt("short", Duration.ofMinutes(1))).isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void missingSecretFallsBackToAnEphemeralKey() {
+        JwtService a = jwt(null, Duration.ofMinutes(5)), b = jwt(" ", Duration.ofMinutes(5));
+        String t = a.issueAccessToken(UUID.randomUUID(), "e");
+        assertThat(a.parse(t)).isPresent();
+        assertThat(b.parse(t)).as("each process gets its own random key").isEmpty();
+    }
+
+    @Test
+    void tokensWithoutExpiryOrIssuedAtAreRejectedAndLegacyTokensUseIat() {
+        var key = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
+        Date exp = Date.from(Instant.now().plusSeconds(600));
+        Date iat = Date.from(Instant.now().minusSeconds(5));
+        JwtService j = jwt(SECRET, Duration.ofMinutes(15));
+        String noExp = Jwts.builder().issuer("pulse").audience().add("pulse-api").and().subject(UUID.randomUUID().toString())
+                .issuedAt(iat).signWith(key).compact();
+        String noIat = Jwts.builder().issuer("pulse").audience().add("pulse-api").and().subject(UUID.randomUUID().toString())
+                .expiration(exp).signWith(key).compact();
+        String legacy = Jwts.builder().issuer("pulse").audience().add("pulse-api").and().subject(UUID.randomUUID().toString())
+                .issuedAt(iat).expiration(exp).signWith(key).compact();
+        assertThat(j.parse(noExp)).isEmpty();
+        assertThat(j.parse(noIat)).isEmpty();
+        assertThat(j.parse(legacy).orElseThrow().issuedAt()).isEqualTo(iat.toInstant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS)); // JWT iat has second precision
+    }
 }

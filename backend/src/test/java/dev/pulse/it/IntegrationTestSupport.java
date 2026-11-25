@@ -46,6 +46,8 @@ public abstract class IntegrationTestSupport {
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);
         r.add("spring.datasource.hikari.data-source-properties.socketTimeout", () -> "8");
+        // Like production, every process shares one key (test-only value, not a secret).
+        r.add("pulse.security.encryption-key", () -> "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=");
         r.add("spring.rabbitmq.host", RABBIT::getHost);
         r.add("spring.rabbitmq.port", RABBIT::getAmqpPort);
         r.add("spring.rabbitmq.username", RABBIT::getAdminUsername);

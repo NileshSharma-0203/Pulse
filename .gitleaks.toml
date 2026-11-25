@@ -1,0 +1,19 @@
+# gitleaks configuration: default rules plus narrowly scoped allowlists for values that are
+# deliberately non-secret (documented test fixtures and empty templates). Never allowlist real keys.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documented non-secret fixtures"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)\.env\.production\.example$''',
+  '''(^|/)infrastructure/deployment/redis/redis\.conf\.example$''',
+  '''(^|/)package-lock\.json$''',
+]
+# Fixed AES key used only by the integration tests (bytes 0..31), and JWT secrets of repeated characters in unit tests.
+regexes = [
+  '''AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=''',
+  '''integration-test-secret-that-is-long-enough-123''',
+  '''^pulse_abc123_$''',  # prefix of a random test key (ApiKeyServiceTest)
+]

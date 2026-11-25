@@ -17,6 +17,10 @@ infrastructure/terraform/**/*.tfvars
 
 .env.*
 !.env.example
+!.env.production.example
+security-reports/
+verification/*.local.txt
+frontend/.env*
 *.pem
 *.key
 *.p12

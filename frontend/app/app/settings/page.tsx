@@ -15,6 +15,7 @@ import { Badge, PageHeader, Table, Td, Th } from "@/components/ui/misc";
 import { formatDateTime, humanize } from "@/lib/format";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
+import { TwoFactorCard } from "@/features/two-factor";
 
 const TABS = ["Organization", "Members", "Audit log", "Account"] as const;
 
@@ -256,9 +257,10 @@ function AccountTab() {
           <Button onClick={() => changePw.mutate()} loading={changePw.isPending} disabled={pw.newPassword.length < 10}>Update password</Button>
         </CardContent>
       </Card>
+      <TwoFactorCard />
       <Card>
-        <CardHeader><CardTitle>Sessions</CardTitle></CardHeader>
-        <CardContent><Button variant="outline" onClick={() => signOutAll.mutate()}>Sign out of all devices</Button></CardContent>
+        <CardHeader><CardTitle>Sessions</CardTitle><CardDescription>Revokes every session and refresh token, including this one.</CardDescription></CardHeader>
+        <CardContent><Button variant="outline" loading={signOutAll.isPending} onClick={() => signOutAll.mutate()}>Sign out of all devices</Button></CardContent>
       </Card>
       <Card className="border-destructive/40">
         <CardHeader><CardTitle>Delete account</CardTitle><CardDescription>Removes your account and organizations you solely own.</CardDescription></CardHeader>

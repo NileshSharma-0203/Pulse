@@ -16,6 +16,7 @@ import { DistributionChart, LatencyChart, UptimeBars } from "@/components/charts
 import { IncidentStatusBadge, SeverityBadge, StatusBadge } from "@/components/status";
 import { formatDateTime, formatDuration, formatInterval, formatMs, formatPercent, humanize, timeAgo } from "@/lib/format";
 import { useToast } from "@/components/ui/toast";
+import { TimingBreakdown } from "@/components/timing-breakdown";
 import { cn } from "@/lib/utils";
 
 const RANGES = ["1h", "24h", "7d", "30d", "90d"] as const;
@@ -166,7 +167,7 @@ export default function MonitorDetail() {
                     <Td>{c.inMaintenance ? <Badge tone="info">maintenance</Badge> : c.successful ? <Badge tone="success">up</Badge> : <Badge tone="danger">down</Badge>}</Td>
                     <Td>{c.httpStatusCode ?? "—"}</Td>
                     <Td className="tabular-nums">{formatMs(c.responseTimeMs)}</Td>
-                    <Td className="hidden max-w-xs truncate text-xs text-muted-foreground md:table-cell" >{c.errorType ? `${humanize(c.errorType)}${c.errorMessage ? ": " + c.errorMessage : ""}` : c.ttfbMs != null ? `TTFB ${formatMs(c.ttfbMs)}` : ""}</Td>
+                    <Td className="hidden max-w-xs truncate text-xs text-muted-foreground md:table-cell" >{c.errorType ? `${humanize(c.errorType)}${c.errorMessage ? ": " + c.errorMessage : ""}` : [c.connectionTimeMs != null && `connect ${formatMs(c.connectionTimeMs)}`, c.tlsTimeMs != null && `TLS ${formatMs(c.tlsTimeMs)}`, c.ttfbMs != null && `TTFB ${formatMs(c.ttfbMs)}`].filter(Boolean).join(" · ")}</Td>
                   </tr>
                 ))}
               </tbody>
@@ -174,6 +175,12 @@ export default function MonitorDetail() {
           </CardContent>
         </Card>
         <div className="space-y-6">
+          {checks.data?.[0] && (
+            <Card>
+              <CardHeader><CardTitle>Latest check timing</CardTitle></CardHeader>
+              <CardContent><TimingBreakdown check={checks.data[0]} /></CardContent>
+            </Card>
+          )}
           <Card>
             <CardHeader><CardTitle>Recent incidents</CardTitle></CardHeader>
             <CardContent className="space-y-2">

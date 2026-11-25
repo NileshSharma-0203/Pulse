@@ -112,6 +112,12 @@ management:
       export:
         otlp:
           endpoint: ${OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+  otlp:
+    metrics:
+      export:
+        # Metrics are scraped by Prometheus (/actuator/prometheus); OTLP push is opt-in.
+        enabled: ${OTLP_METRICS_ENABLED:false}
+        url: ${OTLP_METRICS_ENDPOINT:http://localhost:4318/v1/metrics}
   metrics:
     tags:
       application: pulse

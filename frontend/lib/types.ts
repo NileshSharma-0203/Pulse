@@ -11,13 +11,17 @@ export interface User {
   avatarUrl: string | null;
   emailVerified: boolean;
   hasPassword: boolean;
+  twoFactorEnabled: boolean;
   createdAt: string;
 }
 
+/** Either a session, or (mfaRequired) a short-lived challenge to complete at /auth/mfa/verify. */
 export interface AuthResponse {
-  accessToken: string;
+  accessToken: string | null;
   expiresIn: number;
-  user: User;
+  user: User | null;
+  mfaRequired?: boolean;
+  mfaToken?: string | null;
 }
 
 export interface PlanLimits {
@@ -84,6 +88,8 @@ export interface HealthCheck {
   responseTimeMs: number | null;
   httpStatusCode: number | null;
   dnsTimeMs: number | null;
+  connectionTimeMs: number | null;
+  tlsTimeMs: number | null;
   ttfbMs: number | null;
   responseSizeBytes: number | null;
   errorType: string | null;
@@ -313,4 +319,28 @@ export interface ApiErrorBody {
   message: string;
   requestId?: string;
   fieldErrors?: Record<string, string> | null;
+}
+
+export interface MfaSetup {
+  secret: string;
+  otpauthUri: string;
+}
+
+export interface SubscriptionPreferences {
+  email: string;
+  statusPageName: string;
+  statusPageSlug: string;
+  notifyIncidents: boolean;
+  notifyMaintenance: boolean;
+  confirmed: boolean;
+  unsubscribed: boolean;
+}
+
+export interface AdminUsage {
+  controls: { scheduling_paused: boolean; checks_paused: boolean };
+  activeMonitors: number;
+  checksLastHour: number;
+  topOrganizations: { id: string; name: string; plan: string; suspended_at: string | null; active_monitors: number; checks_last_hour: number }[];
+  topDestinations: { target_host: string; monitors: number; organizations: number; requests_per_hour: number }[];
+  recentActions: { admin_email: string; action: string; target_type: string; target_id: string | null; reason: string | null; created_at: string }[];
 }
