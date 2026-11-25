@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Restore a backup.
-#   scripts/restore.sh --verify backups/pulse-X.dump   restore into a disposable DB, run integrity checks, drop it
+#   scripts/restore.sh --verify backups/pulse-X.dump|latest   restore into a disposable DB, run integrity checks, drop it
 #   scripts/restore.sh --live   backups/pulse-X.dump   REPLACE the live database (asks for confirmation,
 #                                                      takes a safety backup first, stops app services)
 source "$(dirname "$0")/lib.sh"
-mode=${1:?usage: restore.sh --verify|--live FILE}; file=${2:?backup file}
+mode=${1:?usage: restore.sh --verify|--live FILE|latest}; file=${2:?backup file or "latest"}
+if [[ "$file" == latest ]]; then file=$(ls -1t backups/pulse-*.dump 2>/dev/null | head -1); [[ -n "$file" ]] || die "no backups in backups/"; log "latest backup: $file"; fi
 test -s "$file" || die "no such backup: $file"
 if [[ -f "$file.sha256" ]]; then ( cd "$(dirname "$file")" && sha256sum -c "$(basename "$file").sha256" >/dev/null ) || die "checksum mismatch"; log "checksum OK"; else warn "no checksum file"; fi
 integrity() { # $1 = database
@@ -32,10 +33,12 @@ case "$mode" in
   --live)
     read -r -p "This REPLACES the live '$PULSE_TARGET' database with $file. Type RESTORE to continue: " ans
     [[ "$ans" == RESTORE ]] || die "aborted"
+    exists=$(compose exec -T postgres psql -U pulse -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='pulse_previous'")
+    [[ -z "$exists" ]] || die "database 'pulse_previous' (kept by an earlier restore) still exists. Check it, then drop it yourself: docker compose exec postgres dropdb -U pulse pulse_previous"
     log "safety backup of the current database"; scripts/backup.sh
     log "stopping application services (datastores stay up)"
     compose stop api scheduler worker incident notifier frontend
-    compose exec -T postgres psql -U pulse -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS pulse_previous" -c "ALTER DATABASE pulse RENAME TO pulse_previous" -c "CREATE DATABASE pulse OWNER pulse"
+    compose exec -T postgres psql -U pulse -d postgres -v ON_ERROR_STOP=1 -c "ALTER DATABASE pulse RENAME TO pulse_previous" -c "CREATE DATABASE pulse OWNER pulse"
     if ! compose exec -T postgres pg_restore -U pulse -d pulse --exit-on-error --no-owner --no-privileges < "$file"; then
       warn "restore failed - putting the previous database back"
       compose exec -T postgres psql -U pulse -d postgres -c "DROP DATABASE pulse" -c "ALTER DATABASE pulse_previous RENAME TO pulse"
