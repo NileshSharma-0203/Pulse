@@ -1,7 +1,7 @@
 # Engineering report: Pulse 1.0.0 deployment candidate
 
 **Starting point:** `pulse-clean-source.zip` (Spring Boot 4.2 baseline), committed unchanged as tag `baseline-clean-source`.
-**Result:** tag `pulse-v1.0.0-rc`, 19 commits on top of the baseline, one step each. Status and evidence for every
+**Result:** tag `pulse-v1.0.0-rc2` (rc plus the Mac-pass fixes), 20 commits on top of the baseline, one step each. Status and evidence for every
 requirement: [RELEASE_READINESS.md](RELEASE_READINESS.md).
 
 ## What was done, by phase

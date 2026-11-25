@@ -32,6 +32,11 @@ Built on the clean Spring Boot 4 baseline (`baseline-clean-source`). Evidence fo
 - CI: actions pinned by SHA, gitleaks over full history, OWASP + npm audit, multi-arch builds, Trivy image/config/SBOM, Compose E2E. Deploy workflow inert by default.
 - Terraform: Amazon MQ engine version as a variable, per-role pools with a documented connection budget; fmt/validate clean.
 
+**After the Mac verification pass (2026-11-25)**
+- Fixed a race in `SecurityIT` (two results sent back to back; see TEST_REPORT).
+- `make security` no longer fails without an NVD API key, and OWASP reports are now written to `security-reports/<ts>/owasp`.
+- Terraform: alarm SNS topic encrypted with a customer-managed KMS key; remaining config findings documented as accepted.
+
 **Tests**
 - 223 backend unit tests and 41 integration tests (including 16 fault-injection and 11 security scenarios), 30 frontend unit tests, 3 Playwright journeys. Critical-path branch coverage 81.1%.
 

@@ -4,6 +4,9 @@ Written for: MacBook Pro M2, 8 GB RAM, Docker Desktop with about 3.8 GiB / 8 CPU
 as linux/arm64; no emulation. Allow about 30–45 minutes.
 
 ## 0. Prerequisites
+> Tip from the first Mac run: if Homebrew installed a newer JDK, Maven may use it instead of 21. Pin it for the backend:
+> `export JAVA_HOME=$(/usr/libexec/java_home -v 21)`. Node 24 also works. `brew install gitleaks` enables the secret scan in `make security`.
+
 ```bash
 docker version && docker compose version     # Docker Desktop running, Compose v2
 java -version                                # 21 (only for running the backend tests yourself)

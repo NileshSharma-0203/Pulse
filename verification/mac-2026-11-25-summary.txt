@@ -1,0 +1,59 @@
+Pulse 1.0.0-rc — Mac verification pass, 2026-11-25 (MacBook Pro M2 arm64, Docker 29.9.3, 4.1 GB / 8 CPU to Docker)
+Release commit e57deff (matches RELEASE_COMMIT). Images built locally with APK_UPGRADE=true.
+
+Step                         Result  Key numbers                                                          Output file
+prereqs                      info    Java 21.0.4 on PATH, but mvn runs on Homebrew JDK 27.0.1.1; node 24.1.0 (docs: 22.x); trivy 0.76.2; no gitleaks   mac-2026-11-25-00-prereqs.txt
+make dev (pre-verify start)  PASS    11/11 containers healthy in 52 s                                     mac-2026-11-25-01-dev-start.txt
+make verify                  PASS    31 ok / 0 FAIL, "deployment verified", one backend image 8cbe1e0e7a43   mac-2026-11-25-02-verify.txt
+make backup                  PASS    pulse-20261125T190456Z.dump 124K + sha256 + RabbitMQ definitions     mac-2026-11-25-03-backup-restore.txt
+make restore-verify          PASS    flyway_version=5, failed_migrations=0, orphan_*=0, "restore verified" (DB is empty: users=0)
+make stop                    PASS    stopped, pulse_pgdata / pulse_rabbitdata kept                         mac-2026-11-25-04-stop.txt
+make test-backend            FAIL    unit 223/0/0; integration 41 run, 1 error (SecurityIT.statusSubscriptionDoubleOptInAndIncidentDelivery:275, 20 s await timeout); coverage summary not produced   mac-2026-11-25-05-test-backend.txt
+  rerun SecurityIT (JDK 27)  FAIL    same test, same error                                                mac-2026-11-25-05b-securityit-rerun.txt
+  rerun SecurityIT (JDK 21)  PASS    11/0/0                                                               mac-2026-11-25-05c-securityit-jdk21.txt
+  full suite (JDK 21)        FAIL    unit 223/0/0; integration 41, 1 error (same test)                     mac-2026-11-25-05d-test-backend-jdk21.txt
+make test-frontend           PASS    ESLint clean, typecheck OK, 30/30 tests (5 files), build OK (23 static pages)   mac-2026-11-25-06-test-frontend.txt
+make dev                     PASS    11/11 healthy                                                         mac-2026-11-25-07-dev.txt
+playwright install chromium  PASS    Playwright 1.55.1, Chromium 140.0.7339.186 (build 1193)              mac-2026-11-25-08-playwright-install.txt
+make e2e                     PASS    3 passed (1.0 m) incl. full 2FA journey                               mac-2026-11-25-09-e2e.txt
+make security                FAIL    gate failed ONLY on OWASP (empty NVD key rejected). Trivy: 0 HIGH/CRITICAL in all 6 prod images + 2 dev images; npm audit 0; trivy config 11 Terraform findings (not gating); reports security-reports/20261125T191752Z   mac-2026-11-25-10-security.txt
+
+Failures and proposed fixes (nothing changed yet)
+1. SecurityIT.statusSubscriptionDoubleOptInAndIncidentDelivery — intermittent (1 pass / 3 runs), test race.
+   The test publishes two failing CheckResults back-to-back; the result listener runs 4–8 consumers, and ResultProcessor
+   (by design) drops a result whose scheduledAt/checkedAt is not after the monitor's last processed one. If result #2 locks
+   the monitor first, #1 is discarded as out-of-order, consecutive_failures stays 1 (< failure_threshold 2), no incident,
+   no subscriber email, await times out.
+   Fix (test only, assertions unchanged): after sending result #1, await until it is processed (e.g. health_checks row for
+   that execution exists / monitor consecutive_failures = 1) before sending #2. Alternative: set the monitor's
+   failure_threshold to 1 for this test. Not weakening: the 20 s await and DELIVERED assertion stay.
+2. make security — OWASP Dependency-Check aborts: "NvdApiException: Invalid API Key, length of 0".
+   scripts/security-scan.sh always passes -DnvdApiKey="${NVD_API_KEY:-}"; with no key set it sends an empty string.
+   Fix: only add -DnvdApiKey when NVD_API_KEY is non-empty. Better still, get a free NVD API key and export NVD_API_KEY
+   before running (the docs recommend it; a keyless full NVD download is very slow).
+3. Environment: mvn uses Homebrew OpenJDK 27 while the project targets 21. Not the cause of #1, but for reproducibility run
+   backend targets with: export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+4. Not covered: gitleaks (not installed, step auto-skipped), Terraform config findings (AWS-0053/0095/0104/0132) are not
+   mentioned in docs/security/security-audit.md, coverage numbers (build failed before the JaCoCo report).
+
+Re-run with NVD_API_KEY (env var only, not stored; key does not appear in any output or report)
+make security (with key)     PASS    exit 0 in 33 s. Trivy: 0 HIGH/CRITICAL in all images; npm audit 0; OWASP 13.0.0:
+                                     NVD last modified 2026-11-25T19:21Z, 118 dependencies, 0 vulnerable, 1 suppressed
+                                     mac-2026-11-25-11-security-nvd.txt, security-reports/20261125T192224Z
+   Note: OWASP reports land in backend/target/dependency-check-report.* — the script's -DoutputDirectory is ignored by
+   the plugin, so security-reports/<ts>/owasp/ is never created. Proposed fix: pass -Dodc.outputDirectory instead.
+   Failure #2 above (empty key) still applies to anyone running without NVD_API_KEY.
+
+After fixes (applied with approval, 2026-11-25)
+- backend/src/test/java/dev/pulse/it/SecurityIT.java: wait for each injected CheckResult's execution to be COMPLETED
+  before sending the next (removes the ordering race; assertions and timeouts unchanged).
+- scripts/security-scan.sh: pass -DnvdApiKey only when NVD_API_KEY is set (warn otherwise); write OWASP reports via
+  -Dodc.outputDirectory to security-reports/<ts>/owasp.
+
+Step                         Result  Key numbers                                                          Output file
+make test-backend (JDK 21)   PASS    unit 223/0/0; integration 41/0/0 (SecurityIT 11, ReliabilityIT 16, PulseFlowIT 14);
+                                     critical aggregate branches 81.2% (738/909)                           mac-2026-11-25-12-test-backend-fixed.txt
+SecurityIT alone x3 (JDK 27) PASS    3/3 runs 11/0/0                                                      mac-2026-11-25-12b-securityit-repeat.txt
+make security (with key)     PASS    exit 0; OWASP 118 deps, 0 vulnerable, 1 suppressed; reports in security-reports/20261125T192907Z/owasp
+                                                                                                          mac-2026-11-25-13-security-fixed-with-key.txt
+make security (no key)       PASS    exit 0; warns "NVD_API_KEY not set", no empty-key error               mac-2026-11-25-14-security-fixed-no-key.txt

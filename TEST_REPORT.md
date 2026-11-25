@@ -19,6 +19,18 @@ yet been reproduced on macOS/arm64 (see `docs/LOCAL_MAC_VERIFICATION.md`).
 | Terraform fmt + validate | `terraform validate` | ok: `verification/terraform-validate.txt` |
 | Benchmarks (1, 3, 5 workers) | `tests/performance/run-local-benchmarks.sh` | see `docs/benchmarks/README.md` (API p95 target **not met** under burst) |
 
+## Mac verification (owner's MacBook Pro M2, arm64, 2026-11-25)
+Full checklist run on the Mac (`verification/mac-2026-11-25-summary.txt`): `make verify` 31 ok; backup and restore
+verified; **223 unit + 41 integration tests, 0 failures** (JDK 21), critical branches 81.2% (738/909); frontend 30/30
+and build; **E2E 3 passed**; `make security` passing, with 0 HIGH/CRITICAL in all images and OWASP finding 0 vulnerable of 118.
+
+**Flaky test found and fixed there:** `SecurityIT.statusSubscriptionDoubleOptInAndIncidentDelivery` failed 2 of 3 runs on
+the Mac. The test sent two failing results back to back. Results are consumed concurrently, and the processor
+correctly discards an older result once a newer one was handled, so sometimes only one failure counted and no
+incident opened. The test now waits for each result to be processed before sending the next; assertions and timeouts
+are unchanged. (The earlier sandbox failure of this test was the same race; isolating IT contexts made it rarer
+but was not the root cause.) After the fix: 3/3 runs pass on the Mac and 3/3 in the sandbox.
+
 ## Integration scenarios (what the 41 cover)
 - **PulseFlowIT (14):** unauthenticated rejection, login without account enumeration, org and monitor creation, CSRF-style confirmation for mutating methods, scheduled check → operational, tenant visibility, read-only viewers, failure → incident → recovery, duplicate result messages processed once, concurrent schedulers never double-schedule, API keys scoped to one org, public status page hides internals, older results cannot overwrite newer state, concurrent creation honours the global cap.
 - **SecurityIT (11):** 35-route cross-tenant matrix, forged and foreign tokens, logout-all, full TOTP flow, MFA lockout, admin surface (404 for non-admins), suspension, API-key scopes, per-destination quota, 413 and security headers, status-subscription double opt-in and delivery.

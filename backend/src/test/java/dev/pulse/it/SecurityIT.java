@@ -271,6 +271,10 @@ class SecurityIT extends IntegrationTestSupport {
                     UUID.class, aliceMonitor, java.sql.Timestamp.from(Instant.now().plusSeconds(20000 + i)));
             rabbit.convertAndSend(Queues.EXCHANGE, Queues.RK_RESULT, new CheckResult(exec, aliceMonitor, aliceOrg, Instant.now().plusSeconds(20000 + i),
                     Instant.now(), false, null, 500, null, null, null, null, null, "HTTP_SERVER_ERROR", "boom", "test", null));
+            // Results are consumed concurrently and an older result is (correctly) discarded once a newer one was
+            // processed, so wait for each before sending the next; otherwise only one failure may count.
+            await().atMost(Duration.ofSeconds(20)).until(() -> "COMPLETED".equals(jdbc.queryForObject(
+                    "SELECT execution_status FROM monitor_executions WHERE id = ?", String.class, exec)));
         }
         await().atMost(Duration.ofSeconds(20)).until(() -> jdbc.queryForObject(
                 "SELECT count(*) FROM status_subscriber_deliveries d JOIN status_page_subscribers s ON s.id = d.subscriber_id "

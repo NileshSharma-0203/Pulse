@@ -31,6 +31,7 @@ command -v gitleaks >/dev/null && { gitleaks dir . --no-banner -c .gitleaks.toml
 log "npm audit (runtime dependencies)"
 (cd frontend && npm audit --omit=dev --audit-level=high > "../$out/npm-audit.txt") || { warn "npm audit high findings"; fail=1; }
 log "OWASP Dependency-Check (CVSS >= 7 fails)"
-(cd backend && mvn -B -q org.owasp:dependency-check-maven:13.0.0:check -DnvdApiKey="${NVD_API_KEY:-}" -DfailBuildOnCVSS=7 \
-   -DsuppressionFile=dependency-check-suppressions.xml -Dformat=ALL -DoutputDirectory="../$out/owasp") || { warn "OWASP findings >= 7"; fail=1; }
+nvd=(); if [[ -n "${NVD_API_KEY:-}" ]]; then nvd=(-DnvdApiKey="$NVD_API_KEY"); else warn "NVD_API_KEY not set: the NVD download is very slow without it"; fi
+(cd backend && mvn -B -q org.owasp:dependency-check-maven:13.0.0:check ${nvd[@]+"${nvd[@]}"} -DfailBuildOnCVSS=7 \
+   -DsuppressionFile=dependency-check-suppressions.xml -Dformat=ALL -Dodc.outputDirectory="$ROOT/$out/owasp") || { warn "OWASP findings >= 7 (or the check could not run)"; fail=1; }
 log "reports in $out"; (( fail == 0 )) || die "security gate failed"

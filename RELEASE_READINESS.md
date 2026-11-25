@@ -1,11 +1,11 @@
 # Release readiness: Pulse 1.0.0 deployment candidate
 
-**Verdict:** ready for a supervised first deployment on a single host after the Mac verification pass
-([docs/LOCAL_MAC_VERIFICATION.md](docs/LOCAL_MAC_VERIFICATION.md)). It is **not** certified for unattended public launch;
+**Verdict:** ready for a supervised first deployment on a single host. The Mac verification pass is done
+(`verification/mac-2026-11-25-summary.txt`). It is **not** certified for unattended public launch;
 see "Blocking before public launch" below.
 
 **Where the evidence comes from.** Everything marked *verified* was executed in a Linux/amd64 sandbox (4 vCPUs) on
-2026-11-25, against the code at the release commit (`RELEASE_COMMIT` in the archive). Evidence lives in
+2026-11-25 and, where noted, repeated on the owner's MacBook Pro M2 (arm64) the same day (`verification/mac-2026-11-25-summary.txt`), against the code at the release commit (`RELEASE_COMMIT` in the archive). Evidence lives in
 `verification/`, `tests/performance/results/`, the test sources, and `TEST_REPORT.md`. Anything that needs your Mac
 (arm64), a real host, a domain, SMTP, OAuth apps or AWS is marked *unverified*.
 
@@ -16,12 +16,12 @@ Status values: **Implemented and verified** · **Implemented but unverified** ·
 |---|---|---|
 | Single backend image for all five roles | Implemented and verified | `verification/verify-deployment.txt` ("all backend roles run <one image id>") |
 | Images pinned by digest, OCI labels, non-root users | Implemented and verified | Dockerfiles; `scripts/build-images.sh` output (user=pulse / app / postgres) |
-| linux/arm64 images (your Mac) | Implemented but unverified | Base images are multi-arch; CI builds amd64+arm64 (`.github/workflows/ci.yml`), not run yet |
+| linux/arm64 images (your Mac) | Implemented and verified | Built and run natively on an M2 Mac: 11/11 healthy, `make verify` 31 ok (`verification/mac-2026-11-25-summary.txt`) |
 | Runtime hardening (read-only FS, no-new-privileges, cap-drop ALL, limits, loopback-only ports) | Implemented and verified | `verification/verify-deployment.txt` |
 | Network segmentation (data / web / egress / mail; data internal in prod) | Implemented and verified (dev) / Implemented but unverified (prod host) | E2E monitor reached the target only via `egress`; `docker compose -f docker-compose.prod.yml config` |
 | Infrastructure image CVE remediation (Postgres without gosu, RabbitMQ 4.2, Mailpit 1.29, busybox target, current otel/Prometheus/Grafana) | Implemented and verified | `docs/security/security-audit.md` scan table |
 | Caddy (prod TLS edge) image findings | Partially implemented | 2 HIGH in the newest Caddy (2.11.9): two path-scoped exceptions **expiring 2026-12-25** in `.trivyignore.yaml`, justified in `docs/security/security-audit.md` |
-| `apk upgrade` in hardened images | Implemented but unverified | Alpine CDN blocked in the sandbox; built with `APK_UPGRADE=false`. One fixable libxml2 HIGH remains until rebuilt with the default |
+| `apk upgrade` in hardened images | Implemented and verified | Mac build with `APK_UPGRADE=true`: 0 HIGH/CRITICAL in all production images (the sandbox's libxml2 finding is gone) |
 
 ## 2. Configuration, secrets and deployment
 | Item | Status | Evidence |
@@ -67,17 +67,17 @@ Status values: **Implemented and verified** · **Implemented but unverified** ·
 | Frontend CSP without `'unsafe-inline'` (nonces) | Not implemented | Residual risk in `docs/security/threat-model.md` |
 | Secret scanning (history and tree) | Implemented and verified | gitleaks: no leaks in history; tree hits only in ignored `.env` and build output |
 | Dependency vulnerabilities (npm prod deps) | Implemented and verified | `npm audit --omit=dev`: 0 |
-| OWASP Dependency-Check (Java) | Implemented but unverified | Wired in CI and `make security`; full NVD run not executed here (needs NVD data/API key) |
+| OWASP Dependency-Check (Java) | Implemented and verified | Mac run with NVD key: 118 dependencies, 0 vulnerable, 1 documented suppression; runs without a key now warn instead of failing |
 | External penetration test | Not implemented | — |
 
 ## 5. Tests and coverage
 | Item | Status | Evidence |
 |---|---|---|
-| Backend unit + integration suite green | Implemented and verified | 223 unit + 41 integration, 0 failures (`TEST_REPORT.md`) |
+| Backend unit + integration suite green | Implemented and verified | 223 unit + 41 integration, 0 failures, in the sandbox and on the Mac (JDK 21) after fixing a test race (`TEST_REPORT.md`) |
 | ≥ 80% branch coverage on critical code | Implemented and verified | 81.1% (737/909 branches), `TEST_REPORT.md` |
 | Overall coverage ≥ 80% | Partially implemented | 72.3% lines / 57.8% branches (`TEST_REPORT.md`) |
 | Frontend lint, types, unit tests, build | Implemented and verified | `TEST_REPORT.md` |
-| Browser E2E against Docker Compose | Implemented and verified | `verification/e2e.txt` (3 passed) |
+| Browser E2E against Docker Compose | Implemented and verified | 3 passed in the sandbox (`verification/e2e.txt`) and on the Mac |
 
 ## 6. Disaster recovery
 | Item | Status | Evidence |
@@ -107,6 +107,7 @@ Status values: **Implemented and verified** · **Implemented but unverified** ·
 | Item | Status | Evidence |
 |---|---|---|
 | Terraform fmt + validate (bootstrap, staging, production) | Implemented and verified | `verification/terraform-validate.txt` |
+| Terraform misconfiguration scan | Implemented and verified | SNS alarm topic now KMS-encrypted; 4 remaining findings are accepted by design (`docs/security/security-audit.md` §4b) |
 | Terraform plan / apply | Not implemented | No AWS account used, by instruction |
 | CI workflow (SHA-pinned actions, tests, gitleaks, OWASP, Trivy, SBOM, multi-arch, E2E) | Implemented but unverified | YAML validated; never run on GitHub (no repository was created) |
 | Deploy workflow inert by default | Implemented and verified | `if:` guards on `vars.AWS_DEPLOY_ENABLED` (review of `.github/workflows/deploy.yml`) |
@@ -125,7 +126,7 @@ Status values: **Implemented and verified** · **Implemented but unverified** ·
 | Stripe billing, multi-region, private agents | Not implemented | Out of scope by instruction |
 
 ## Blocking before public launch
-1. Run the Mac verification pass, including `make security` with `APK_UPGRADE=true` (expected to clear the libxml2 finding) and a full OWASP run.
+1. ~~Mac verification pass~~ done 2026-11-25: all steps pass (`verification/mac-2026-11-25-summary.txt`).
 1. Re-check Caddy before 2026-12-25, when the scan exceptions expire.
 2. Real host or staging deployment with domain, SMTP and OAuth; then the deploy, rollback and whole-host DR drills.
 3. Re-measure API latency under load on production-like hardware.

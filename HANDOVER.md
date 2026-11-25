@@ -2,11 +2,10 @@
 
 ## Where things stand
 - **Source of truth:** this repository; git history starts at tag `baseline-clean-source` (your clean source zip, unchanged).
-  Each later commit is one reviewed step. Release tag: `pulse-v1.0.0-rc`. It is a *deployment candidate*, not a production
+  Each later commit is one reviewed step. Release tag: `pulse-v1.0.0-rc2` (rc2 = rc plus the fixes from the Mac verification pass). It is a *deployment candidate*, not a production
   certification.
 - **Status of every requirement, with evidence:** [RELEASE_READINESS.md](RELEASE_READINESS.md).
-- **Tested here:** Linux/amd64 sandbox, 4 vCPUs. **Not yet tested:** your Mac (arm64), a real production host, AWS.
-  [docs/LOCAL_MAC_VERIFICATION.md](docs/LOCAL_MAC_VERIFICATION.md) is the checklist to close the first gap.
+- **Tested:** Linux/amd64 sandbox and the owner's M2 Mac (arm64), both green. **Not yet tested:** a real production host, AWS.
 
 ## First steps for the next engineer
 1. `make setup` (local) and read `make help`.

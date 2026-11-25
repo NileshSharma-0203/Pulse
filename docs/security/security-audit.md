@@ -11,7 +11,7 @@ DB: vulnerability DB 2026-11-24 19:04 UTC, Java DB 2026-11-25. Raw output: `veri
 |---|---|---|---|---|
 | `pulse-server:1.0.0` (Temurin 21 JRE, Alpine) | backend, all roles | 0 | 0 | OS packages and the Java classpath both scanned |
 | `pulse-frontend:1.0.0` (Node 22 Alpine; npm/yarn/corepack removed) | frontend | 0 | 0 | |
-| `pulse-postgres:16-hardened` | database | 1 | 0 | libxml2, fixable by `apk upgrade`. The sandbox had to build with `APK_UPGRADE=false`; rebuild with the default (`true`) and re-scan. `gosu` removed (it caused 26 HIGH in the upstream image) |
+| `pulse-postgres:16-hardened` | database | 0 (Mac) / 1 (sandbox) | 0 | The sandbox had to build with `APK_UPGRADE=false` (1 libxml2 HIGH). The Mac build with the default `apk upgrade` scans clean. `gosu` removed (it caused 26 HIGH in the upstream image) |
 | `redis:7-alpine` (digest-pinned) | cache | 0 | 0 | |
 | `rabbitmq:4.2.9-management-alpine` (digest-pinned) | broker | 0 | 0 | was 3.13: 74 HIGH / 2 CRITICAL |
 | `caddy:2.11.9-alpine` (digest-pinned) | TLS edge (prod) | 2 | 0 | Both in the Go binary. **Two scoped exceptions expiring 2026-12-25** (below) |
@@ -37,7 +37,7 @@ without upstream testing).
 |---|---|
 | `npm audit --omit=dev` (frontend runtime) | 0 vulnerabilities |
 | Trivy over the backend jar's classpath (in `pulse-server:1.0.0`) | 0 HIGH/CRITICAL |
-| OWASP Dependency-Check 13.0.0 (fails at CVSS ≥ 7) | **Not run in this session** (needs a full NVD download; use `NVD_API_KEY`). Wired into `make security` and CI. One documented suppression: a cross-ecosystem false positive (OpenTelemetry JS CVE matched to Java artifacts) |
+| OWASP Dependency-Check 13.0.0 (fails at CVSS ≥ 7) | Run on the owner's Mac 2026-11-25 with an NVD key: **118 dependencies, 0 vulnerable**, 1 documented suppression (a cross-ecosystem false positive: an OpenTelemetry JS CVE matched to Java artifacts) |
 | Licences | `THIRD_PARTY_NOTICES.md` (203 Maven, 131 npm runtime packages; no unknown licences) |
 
 ## 3. Secrets
@@ -54,6 +54,14 @@ Verified on the running stack (`verification/verify-deployment.txt`): non-root u
 only loopback ports in dev, one image across backend roles. Production compose: internal data network, only 80/443
 published (Caddy), `/actuator` blocked at the edge, startup refusal of unsafe settings (`StartupChecksTest`).
 
+### 4b. Terraform misconfiguration scan (Trivy config, HIGH/CRITICAL)
+| Check | Status | Decision |
+|---|---|---|
+| AVD-AWS-0095 SNS topic unencrypted | **Fixed** | Customer-managed KMS key with rotation. The AWS-managed SNS key cannot be used, because CloudWatch alarms cannot publish to it |
+| AVD-AWS-0053 Load balancer exposed to the internet | Accepted | Pulse is a public web app; only the ALB is public, and tasks sit in private subnets |
+| aws-vpc-no-public-egress-sgr Unrestricted egress | Accepted | Workers must reach arbitrary customer endpoints. Mitigated by the application SSRF guard, a separate execution subnet with NACLs denying private ranges, and its own security group |
+| AVD-AWS-0132 S3 not using a customer-managed key (state bucket, app bucket) | Accepted for v1.0 | Buckets are encrypted with S3-managed keys and block public access. Revisit if compliance requires customer-managed keys |
+
 ## 5. Application controls (tests)
 Tenant isolation (35-route matrix), session revocation, TOTP/MFA, API-key scopes, SSRF (81 guard cases plus checker
 tests), quotas and suspension, body limits and CSP, webhook signing, encryption-key rotation, and alert delivery during a
@@ -66,11 +74,13 @@ Redis outage. Details and counts: `TEST_REPORT.md`.
 | Second `Content-Security-Policy` header overriding the main policy | Medium | Duplicate and report-only headers removed |
 | Inline comments in the production env template read as values, so preflight passed missing `DOMAIN`/`PULSE_VERSION` | Medium | `env_get` strips comments; tested on bash 3.2 |
 | Postgres connection exhaustion with 5 workers | Medium (availability) | Per-role pools and a documented budget |
+| Alarm SNS topic unencrypted (Terraform) | Low | Customer-managed KMS key |
+| `make security` failed without an NVD key (empty key sent) | Low (tooling) | Key passed only when set; OWASP reports now written to `security-reports/<ts>/owasp` |
 | Stalled DB could pin threads indefinitely | Medium (availability) | JDBC socket timeout |
 | OTLP metric push to localhost by default (error log noise in production) | Low | Opt-in |
 | Restore could drop an earlier `pulse_previous` safety copy | Low (data safety) | Refuses instead |
 | GitHub Actions pinned by mutable tags | Low (supply chain) | Pinned to commit SHAs |
 
 ## 7. Open items
-External penetration test; OWASP full run; nonce-based CSP; Prometheus/Grafana upstream fixes; Caddy exception
-review before 2026-12-25; Postgres rebuild with `apk upgrade` on a machine that can reach the Alpine CDN.
+External penetration test; nonce-based CSP; Prometheus/Grafana upstream fixes; Caddy exception
+review before 2026-12-25; S3 customer-managed keys if compliance requires them.

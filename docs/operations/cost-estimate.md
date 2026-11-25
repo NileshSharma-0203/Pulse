@@ -19,7 +19,7 @@ Sizing is taken from `infrastructure/terraform/environments/*/main.tf` and
 | Application Load Balancer | 1 ALB, low traffic | $0.0225 /h + LCUs | 22 |
 | NAT Gateway | 1, light egress | $0.045 /h + $0.045 /GB | 35 |
 | Public IPv4 | ALB (2) + NAT EIP (1) | $0.005 /h each | 11 |
-| CloudWatch Logs, alarms, SNS, Route 53, Secrets Manager, S3 | moderate log volume (~10 GB/mo) | various | 15 |
+| CloudWatch Logs, alarms, SNS (+1 KMS key), Route 53, Secrets Manager, S3 | moderate log volume (~10 GB/mo) | various | 16 |
 | **Total (minimum scale)** | | | **≈ 1,060** |
 
 The broker is about 60% of the bill. Options, in order of impact:
