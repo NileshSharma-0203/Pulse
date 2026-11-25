@@ -29,3 +29,4 @@ backups/
 **/*.tfplan
 
 verification/
+infrastructure/deployment/redis/redis.conf

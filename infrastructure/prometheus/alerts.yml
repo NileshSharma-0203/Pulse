@@ -1,0 +1,62 @@
+# Pulse alert rules. Metric names are the Prometheus renderings of the Micrometer meters in the
+# backend (dots -> underscores, counters get _total). Thresholds are starting points; tune per load.
+groups:
+  - name: pulse-availability
+    rules:
+      - alert: PulseRoleDown
+        expr: up{job="pulse"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "Pulse role {{ $labels.instance }} is not scrapeable"
+          runbook: docs/runbooks/role-down.md
+      - alert: PulseNoChecksExecuted
+        expr: sum(rate(pulse_worker_checks_total[10m])) == 0 and sum(up{job="pulse"}) > 0
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: "No health checks completed in 10 minutes (scheduler, broker or workers stalled, or kill switch on)"
+          runbook: docs/runbooks/checks-stalled.md
+  - name: pulse-pipeline
+    rules:
+      - alert: PulseDeadLettering
+        expr: increase(pulse_worker_dead_lettered_total[15m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Check executions are being dead-lettered"
+          runbook: docs/runbooks/dead-letter-queue.md
+      - alert: PulseLeasesLost
+        expr: increase(pulse_worker_lease_lost_total[15m]) > 5
+        labels: { severity: warning }
+        annotations:
+          summary: "Workers are losing execution leases (slow checks, GC pauses or clock issues)"
+          runbook: docs/runbooks/checks-stalled.md
+      - alert: PulseNotificationFailures
+        expr: sum(rate(pulse_notifications_total{result="failed_attempt"}[15m])) > 0.05
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "Notification deliveries keep failing"
+          runbook: docs/runbooks/notifications.md
+      - alert: PulseRabbitQueueBacklog
+        expr: max(rabbitmq_queue_messages_ready{queue=~"pulse\\..*"}) > 5000
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "RabbitMQ backlog on {{ $labels.queue }}"
+          runbook: docs/runbooks/checks-stalled.md
+  - name: pulse-resources
+    rules:
+      - alert: PulseHeapPressure
+        expr: sum by (instance) (jvm_memory_used_bytes{area="heap"}) / sum by (instance) (jvm_memory_max_bytes{area="heap"}) > 0.9
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }} heap above 90% for 10 minutes"
+      - alert: PulseDbPoolExhausted
+        expr: max by (instance) (hikaricp_connections_pending) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }} threads waiting for DB connections"
+          runbook: docs/runbooks/database.md

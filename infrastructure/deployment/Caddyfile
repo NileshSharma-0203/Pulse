@@ -1,0 +1,20 @@
+{
+	email {$ACME_EMAIL}
+	admin off
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	# Never expose actuator endpoints publicly (Prometheus scrapes them on the internal network).
+	@actuator path /actuator/*
+	respond @actuator 404
+	@api path /api/*
+	reverse_proxy @api api:8080 {
+		flush_interval -1
+	}
+	reverse_proxy frontend:3000
+}

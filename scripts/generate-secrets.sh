@@ -30,6 +30,13 @@ sed -e "s|^JWT_SECRET=.*|JWT_SECRET=$(b64 48)|" \
     -e "s|^GRAFANA_ADMIN_PASSWORD=.*|GRAFANA_ADMIN_PASSWORD=$(hex 16)|" \
     "$TEMPLATE" > "$OUT"
 chmod 600 "$OUT"
+if [[ $MODE == production ]]; then
+  conf=infrastructure/deployment/redis/redis.conf
+  if [[ -e $conf ]]; then echo "$conf exists - left unchanged" >&2; else
+    sed "s|^requirepass .*|requirepass $(grep '^REDIS_PASSWORD=' "$OUT" | cut -d= -f2-)|" "$conf.example" > "$conf"
+    chmod 0444 "$conf"   # readable by the redis container user; keep the host directory private
+  fi
+fi
 echo "Wrote $OUT ($MODE) with fresh secrets, permissions 600."
 [[ $MODE == production ]] && echo "Now fill in PUBLIC_BASE_URL, DOMAIN, SMTP_* and PLATFORM_ADMIN_EMAILS, then run scripts/preflight.sh --production."
 exit 0

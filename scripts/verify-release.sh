@@ -24,7 +24,7 @@ docker compose up -d --build --wait --scale worker=3
 for directory in infrastructure/terraform/bootstrap infrastructure/terraform/environments/staging infrastructure/terraform/environments/production; do
   (cd "$directory" && terraform init -backend=false -input=false && terraform validate)
 done
-scripts/backup-local.sh
+scripts/backup.sh
 backup=$(find backups -name 'pulse-*.dump' -type f | sort | tail -1)
-scripts/verify-restore-local.sh "$backup"
+scripts/restore.sh --verify "$backup"
 printf '\nCore local checks passed. Security scans, coverage review, fault injection, benchmarks and AWS network verification remain separate release gates.\n'

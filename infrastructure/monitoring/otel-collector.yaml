@@ -1,0 +1,32 @@
+# OpenTelemetry Collector for local trace verification (docker compose --profile observability).
+# Backend roles export OTLP/HTTP to otel-collector:4318 when TRACING_ENABLED=true.
+# The debug exporter prints one summary line per batch (and span names at "detailed"), which is
+# enough to prove end-to-end export; point an extra exporter at Tempo/Jaeger/a vendor in production.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 150
+  batch: {}
+exporters:
+  debug:
+    verbosity: detailed
+    sampling_initial: 5
+    sampling_thereafter: 50
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+service:
+  extensions: [health_check]
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [debug]
