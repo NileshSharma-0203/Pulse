@@ -7,7 +7,7 @@
 # Hardening applied to every service: no-new-privileges, all Linux capabilities dropped (a few added
 # back only where the upstream entrypoint needs them), memory/CPU/PID limits, health checks, ports
 # bound to 127.0.0.1 only, and network segmentation:
-#   data   (internal, no internet): postgres, redis, rabbitmq + backend roles
+#   data   (internal in production; host-reachable in dev for local tools): postgres, redis, rabbitmq + backend roles
 #   web    : frontend <-> api (+ api egress for OAuth/SMTP)
 #   egress : worker & notifier -> internet and the local test target; they cannot reach api/frontend
 #   mail   : api & notifier -> mailpit
@@ -197,16 +197,16 @@ services:
   otel-collector:
     <<: *hardening
     profiles: [observability]
-    image: docker.io/otel/opentelemetry-collector-contrib:0.139.0
+    image: docker.io/otel/opentelemetry-collector:0.165.0@sha256:34b24b740c3c88d3467740e8642a397c13898ef76d7295c5425164c482ed1b73
     read_only: true
-    volumes: ["./infrastructure/monitoring/otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro"]
+    volumes: ["./infrastructure/monitoring/otel-collector.yaml:/etc/otelcol/config.yaml:ro"]
     mem_limit: 192m
     networks: [data]
 
   prometheus:
     <<: *hardening
     profiles: [observability]
-    image: docker.io/prom/prometheus:v3.5.0
+    image: docker.io/prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
     volumes:
       - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./infrastructure/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
@@ -217,7 +217,7 @@ services:
   grafana:
     <<: *hardening
     profiles: [observability]
-    image: docker.io/grafana/grafana:12.1.1
+    image: docker.io/grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     environment: { GF_AUTH_ANONYMOUS_ENABLED: "true", GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer }
     volumes:
       - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro

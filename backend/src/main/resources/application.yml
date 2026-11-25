@@ -15,6 +15,11 @@ spring:
       maximum-pool-size: ${DATABASE_POOL_SIZE:15}
       minimum-idle: 2
       connection-timeout: 5000
+      # A stalled database must not pin listener/request threads forever (pooled sockets have no
+      # timeout by default). Longest legitimate query (retention/rollups) is well under this.
+      data-source-properties:
+        socketTimeout: ${DATABASE_SOCKET_TIMEOUT_S:30}
+        tcpKeepAlive: true
   jpa:
     open-in-view: false
     hibernate:

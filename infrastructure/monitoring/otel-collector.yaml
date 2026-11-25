@@ -17,11 +17,7 @@ exporters:
     verbosity: detailed
     sampling_initial: 5
     sampling_thereafter: 50
-extensions:
-  health_check:
-    endpoint: 0.0.0.0:13133
 service:
-  extensions: [health_check]
   telemetry:
     metrics:
       level: none

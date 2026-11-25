@@ -45,6 +45,7 @@ public abstract class IntegrationTestSupport {
         r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);
+        r.add("spring.datasource.hikari.data-source-properties.socketTimeout", () -> "8");
         r.add("spring.rabbitmq.host", RABBIT::getHost);
         r.add("spring.rabbitmq.port", RABBIT::getAmqpPort);
         r.add("spring.rabbitmq.username", RABBIT::getAdminUsername);
