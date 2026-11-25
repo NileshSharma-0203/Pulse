@@ -55,14 +55,14 @@ jobs:
           tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_FRONTEND }}:${{ github.sha }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
-      - name: Scan pushed backend image
-        uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # v0.33.1
-        with:
-          image-ref: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_BACKEND }}:${{ github.sha }}
-          severity: HIGH,CRITICAL
-          trivyignores: .trivyignore.yaml
-          version: v0.67.2
-          exit-code: "1"
+      - name: Scan pushed backend image (fail on HIGH/CRITICAL; exceptions only via .trivyignore.yaml)
+        env:
+          TRIVY_IMAGE: "docker.io/aquasec/trivy:0.67.2@sha256:e2b22eac59c02003d8749f5b8d9bd073b62e30fefaef5b7c8371204e0a4b0c08"
+          IMAGE_REF: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_BACKEND }}:${{ github.sha }}
+        # Registry credentials from the ECR login above are passed read-only via the Docker config.
+        run: |
+          docker run --rm -v "$HOME/.docker:/root/.docker:ro" -v "$PWD:/src:ro" "$TRIVY_IMAGE" \
+            image --severity HIGH,CRITICAL --ignorefile /src/.trivyignore.yaml --exit-code 1 "$IMAGE_REF"
 
   staging:
     needs: build

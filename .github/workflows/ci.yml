@@ -99,21 +99,29 @@ jobs:
           docker buildx build --load -t pulse-server:ci backend
           docker buildx build --load -t pulse-frontend:ci frontend
           docker build -t pulse-postgres:ci infrastructure/docker/postgres
-      - name: Trivy (fail on HIGH/CRITICAL; exceptions only via documented .trivyignore.yaml)
-        uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # v0.33.1
-        with: { scan-type: image, image-ref: "pulse-server:ci", severity: "HIGH,CRITICAL", exit-code: "1", trivyignores: .trivyignore.yaml, version: "v0.67.2" }
-      - uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # v0.33.1
-        with: { scan-type: image, image-ref: "pulse-frontend:ci", severity: "HIGH,CRITICAL", exit-code: "1", trivyignores: .trivyignore.yaml, version: "v0.67.2" }
-      - uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # v0.33.1
-        with: { scan-type: image, image-ref: "pulse-postgres:ci", severity: "HIGH,CRITICAL", exit-code: "1", trivyignores: .trivyignore.yaml, version: "v0.67.2" }
-      - name: IaC misconfiguration scan (Dockerfiles, compose, Terraform)
-        uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # v0.33.1
-        with: { scan-type: config, scan-ref: ".", severity: "HIGH,CRITICAL", exit-code: "0", version: "v0.67.2" }
+      # Trivy runs from its official image (pinned by digest) instead of trivy-action, whose binary
+      # installer failed to download v0.67.2 on GitHub runners. Same gate and exception file as before.
+      - name: Trivy image scans (fail on HIGH/CRITICAL; exceptions only via documented .trivyignore.yaml)
+        env: { TRIVY_IMAGE: "docker.io/aquasec/trivy:0.67.2@sha256:e2b22eac59c02003d8749f5b8d9bd073b62e30fefaef5b7c8371204e0a4b0c08" }
+        run: |
+          mkdir -p "$HOME/.cache/trivy" sbom
+          trivy() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/src:ro" -v "$PWD/sbom:/out" -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" "$@"; }
+          for img in pulse-server:ci pulse-frontend:ci pulse-postgres:ci; do
+            echo "::group::trivy image $img"
+            trivy image --severity HIGH,CRITICAL --ignorefile /src/.trivyignore.yaml --exit-code 1 "$img"
+            echo "::endgroup::"
+          done
+      - name: IaC misconfiguration scan (Dockerfiles, compose, Terraform; report only)
+        env: { TRIVY_IMAGE: "docker.io/aquasec/trivy:0.67.2@sha256:e2b22eac59c02003d8749f5b8d9bd073b62e30fefaef5b7c8371204e0a4b0c08" }
+        run: docker run --rm -v "$PWD:/src:ro" -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" config --severity HIGH,CRITICAL --exit-code 0 /src
       - name: SBOMs (CycloneDX)
-        uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # v0.33.1
-        with: { scan-type: image, image-ref: "pulse-server:ci", format: cyclonedx, output: sbom-backend.cdx.json, version: "v0.67.2" }
+        env: { TRIVY_IMAGE: "docker.io/aquasec/trivy:0.67.2@sha256:e2b22eac59c02003d8749f5b8d9bd073b62e30fefaef5b7c8371204e0a4b0c08" }
+        run: |
+          for img in pulse-server pulse-frontend; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/sbom:/out" -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" image --format cyclonedx -o "/out/sbom-${img#pulse-}.cdx.json" "$img:ci"
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: { name: sbom, path: "sbom-*.cdx.json" }
+        with: { name: sbom, path: "sbom/*.cdx.json" }
 
   terraform:
     name: Terraform fmt + validate
