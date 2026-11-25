@@ -14,6 +14,10 @@
 # All five backend roles run the SAME image (pulse-server:${PULSE_VERSION}); only the api service
 # has a build section, so the roles can never drift onto different builds.
 
+# Fixed project name => stable volume names (pulse_pgdata, ...) whatever the folder is called.
+# If your data lives under another prefix (e.g. pulse2_pgdata), set COMPOSE_PROJECT_NAME in .env.
+name: pulse
+
 x-hardening: &hardening
   security_opt: ["no-new-privileges:true"]
   cap_drop: [ALL]

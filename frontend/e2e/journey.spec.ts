@@ -72,12 +72,12 @@ test("register, verify, create org and monitor, see first check", async ({ page,
   await expect.poll(() => page.locator("html").evaluate((el) => el.classList.contains("dark"))).toBe(!wasDark);
   await page.getByRole("button", { name: "Quick search" }).click();
   await page.getByLabel("Search workspace").fill("E2E target updated");
-  await page.getByRole("link", { name: /E2E target updated/ }).click();
+  await page.getByRole("dialog").getByRole("link", { name: /E2E target updated/ }).click();
   await expect(page.getByRole("heading", { name: "E2E target updated" })).toBeVisible();
   await page.getByRole("button", { name: "Delete monitor" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/monitors$/);
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL(/\/login/);
 });
 
@@ -142,12 +142,13 @@ test("two-factor: enrol with QR secret, sign in with TOTP, then with a single-us
   const enrolStep = Math.floor(Date.now() / 30_000);
   await page.getByLabel("Verification code").fill(totp(secret, enrolStep));
   await page.getByRole("button", { name: "Turn on" }).click();
+  await expect(page.getByTestId("recovery-codes").locator("li")).toHaveCount(10);
   const codes = await page.getByTestId("recovery-codes").locator("li").allTextContents();
   expect(codes).toHaveLength(10);
   await page.getByRole("button", { name: "I have saved them" }).click();
   await expect(page.getByText("On", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL(/\/login/);
 
   // Password alone is not enough any more.
@@ -155,11 +156,11 @@ test("two-factor: enrol with QR secret, sign in with TOTP, then with a single-us
   await expect(page.getByRole("heading", { name: "Two-factor authentication" })).toBeVisible();
   await page.getByLabel("Authentication code").fill("000000" === totp(secret) ? "111111" : "000000");
   await page.getByRole("button", { name: "Verify" }).click();
-  await expect(page.getByRole("alert")).toContainText("not valid");
+  await expect(page.getByText("That code is not valid")).toBeVisible();
   await page.getByLabel("Authentication code").fill(await nextStepCode(secret, enrolStep));
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page.getByRole("heading", { name: "Reliability overview" })).toBeVisible();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
 
   // Recovery code works exactly once.
   for (const expectOk of [true, false]) {
@@ -169,9 +170,9 @@ test("two-factor: enrol with QR secret, sign in with TOTP, then with a single-us
     await page.getByRole("button", { name: "Verify" }).click();
     if (expectOk) {
       await expect(page.getByRole("heading", { name: "Reliability overview" })).toBeVisible();
-      await page.getByRole("button", { name: "Sign out" }).click();
+      await page.getByRole("button", { name: "Sign out", exact: true }).click();
     } else {
-      await expect(page.getByRole("alert")).toContainText("not valid");
+      await expect(page.getByText("That code is not valid")).toBeVisible();
     }
   }
 });

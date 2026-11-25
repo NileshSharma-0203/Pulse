@@ -20,6 +20,11 @@ if [[ "$PULSE_TARGET" == prod ]]; then
   [[ -f infrastructure/deployment/redis/redis.conf ]] || { echo "  redis.conf missing (generate-secrets --production)" >&2; fail=1; }
   grep -qiE '^ALLOW_PRIVATE_TARGETS=true' "$ENV_FILE" && { echo "  ALLOW_PRIVATE_TARGETS=true is forbidden in production" >&2; fail=1; }
 fi
+# Data safety: existing Pulse data under a different project prefix would be ignored (new empty volumes).
+if command -v docker >/dev/null && ! docker volume inspect "$(project)_pgdata" >/dev/null 2>&1; then
+  other=$(docker volume ls -q 2>/dev/null | grep -E '_pgdata$' | grep -v "^$(project)_pgdata$" || true)
+  [[ -n "$other" ]] && warn "no $(project)_pgdata volume, but found: $(echo $other). If that is your Pulse data, set COMPOSE_PROJECT_NAME=<prefix> in $ENV_FILE before starting."
+fi
 (( fail == 0 )) || die "configuration invalid ($ENV_FILE)"
 compose config --quiet || die "compose configuration invalid"
 log "preflight OK ($PULSE_TARGET)"

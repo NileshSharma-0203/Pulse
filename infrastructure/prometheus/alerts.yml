@@ -39,7 +39,7 @@ groups:
           summary: "Notification deliveries keep failing"
           runbook: docs/runbooks/notifications.md
       - alert: PulseRabbitQueueBacklog
-        expr: max(rabbitmq_queue_messages_ready{queue=~"pulse\\..*"}) > 5000
+        expr: max(rabbitmq_queue_messages_ready{queue=~"(monitor|incident|notification)\\..*"}) > 5000
         for: 10m
         labels: { severity: warning }
         annotations:

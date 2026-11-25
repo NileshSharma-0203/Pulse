@@ -10,6 +10,10 @@
 # PULSE_ENV=production (the API refuses to start with unsafe settings), secure cookies, the data
 # network is internal (no internet egress for datastores), nothing but Caddy publishes ports.
 
+# Fixed project name => stable volume names (pulse-prod_pgdata, ...) whatever the folder is called.
+# If your data lives under another prefix (e.g. pulse2_pgdata), set COMPOSE_PROJECT_NAME in .env.
+name: pulse-prod
+
 x-hardening: &hardening
   security_opt: ["no-new-privileges:true"]
   cap_drop: [ALL]
