@@ -99,6 +99,14 @@ jobs:
           docker buildx build --load -t pulse-server:ci backend
           docker buildx build --load -t pulse-frontend:ci frontend
           docker build -t pulse-postgres:ci infrastructure/docker/postgres
+      # The multi-arch builds fill most of the runner disk; Trivy then needs ~1.1 GB for its databases.
+      # Remove large preinstalled toolchains this job never uses, and the build cache (images are already loaded).
+      - name: Free disk space for vulnerability scanning
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker buildx prune -af >/dev/null
+          df -h /
       # Trivy runs from its official image (pinned by digest) instead of trivy-action, whose binary
       # installer failed to download v0.67.2 on GitHub runners. Same gate and exception file as before.
       - name: Trivy image scans (fail on HIGH/CRITICAL; exceptions only via documented .trivyignore.yaml)
