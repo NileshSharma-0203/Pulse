@@ -7,7 +7,7 @@ automatically, alerts teams (email, Slack, Discord, signed webhooks), and publis
 Next.js 15 / React 19 / TypeScript, Docker (linux/amd64 and linux/arm64), Terraform (AWS ECS Fargate), GitHub Actions.
 
 > **Read first:** [RELEASE_READINESS.md](RELEASE_READINESS.md) (what is verified, unverified or missing, with evidence),
-> [HANDOVER.md](HANDOVER.md), and [docs/LOCAL_MAC_VERIFICATION.md](docs/LOCAL_MAC_VERIFICATION.md).
+> [HANDOVER.md](HANDOVER.md), [ENGINEERING_REPORT.md](ENGINEERING_REPORT.md), and [docs/LOCAL_MAC_VERIFICATION.md](docs/LOCAL_MAC_VERIFICATION.md).
 
 ## Features
 | Area | Implemented |
