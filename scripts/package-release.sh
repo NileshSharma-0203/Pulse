@@ -10,7 +10,8 @@ name=${1:?usage: package-release.sh NAME [REF]}; ref=${2:-HEAD}
 out="dist/$name.zip"; mkdir -p dist; rm -f "$out" "$out.sha256"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 git archive --format=tar --prefix=pulse/ "$ref" | tar -x -C "$tmp"
-git bundle create "$tmp/pulse-history.bundle" --all >/dev/null 2>&1
+# Release lineage only: main plus the tags merged into it (superseded experimental refs stay local).
+git bundle create "$tmp/pulse-history.bundle" main $(git tag --merged main) >/dev/null 2>&1
 git rev-parse "$ref" > "$tmp/pulse/RELEASE_COMMIT"
 (cd "$tmp" && zip -qr -X "$OLDPWD/$out" pulse pulse-history.bundle)
 bad=$(unzip -Z1 "$out" | grep -E '(^|/)\.env$|(^|/)\.env\.production$|\.pem$|\.key$|\.p12$|\.jks$|(^|/)node_modules/|(^|/)target/|(^|/)backups/|redis/redis\.conf$|\.dump$|\.tfstate' || true)
