@@ -27,7 +27,7 @@ env:
 jobs:
   build:
     if: github.event_name == 'push' && vars.AWS_DEPLOY_ENABLED == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       tag: ${{ github.sha }}
     steps:
@@ -66,7 +66,7 @@ jobs:
 
   staging:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: staging
     concurrency: deploy-staging
     steps:
@@ -82,7 +82,7 @@ jobs:
 
   production:
     if: github.event_name == 'workflow_dispatch' && vars.AWS_DEPLOY_ENABLED == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: production
     concurrency: deploy-production
     steps:

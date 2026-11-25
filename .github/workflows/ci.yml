@@ -17,7 +17,7 @@ permissions:
 jobs:
   backend:
     name: Backend (unit + integration, coverage)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     defaults: { run: { working-directory: backend } }
     steps:
@@ -35,7 +35,7 @@ jobs:
 
   frontend:
     name: Frontend (lint, types, tests, build)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults: { run: { working-directory: frontend } }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -50,7 +50,7 @@ jobs:
 
   secrets:
     name: Secret scan (gitleaks, full history)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { fetch-depth: 0 }
@@ -59,7 +59,7 @@ jobs:
 
   dependencies:
     name: Dependency vulnerabilities (OWASP + npm audit)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -73,14 +73,16 @@ jobs:
       - name: OWASP Dependency-Check (fails on CVSS >= 7; suppressions are documented in the file)
         working-directory: backend
         env: { NVD_API_KEY: "${{ secrets.NVD_API_KEY }}" }
-        run: mvn -B org.owasp:dependency-check-maven:13.0.0:check -Dformat=ALL
+        run: |
+          if [ -z "$NVD_API_KEY" ]; then echo "::error::Add the NVD_API_KEY repository secret (Settings > Secrets and variables > Actions). Get a free key at nvd.nist.gov/developers/request-an-api-key"; exit 1; fi
+          mvn -B org.owasp:dependency-check-maven:13.0.0:check -Dformat=ALL
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with: { name: owasp-report, path: backend/target/dependency-check-report.* }
 
   images:
     name: Build (amd64 + arm64) and scan images
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -115,7 +117,7 @@ jobs:
 
   terraform:
     name: Terraform fmt + validate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
@@ -128,7 +130,7 @@ jobs:
 
   e2e:
     name: Browser journeys against the Docker Compose stack
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [backend, frontend]
     timeout-minutes: 30
     steps:
