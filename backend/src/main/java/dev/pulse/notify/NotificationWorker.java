@@ -69,7 +69,8 @@ public class NotificationWorker {
             finish(r.id(), "SUPPRESSED", "Channel disabled");
             return;
         }
-        if (task.attempt() == 1 && !rateLimiter.tryAcquire("notify:" + r.channelId(), THROTTLE_PER_10_MIN, Duration.ofMinutes(10))) {
+        // Courtesy throttle: if Redis is down the alert is still delivered (see RateLimiter#tryAcquireCourtesy).
+        if (task.attempt() == 1 && !rateLimiter.tryAcquireCourtesy("notify:" + r.channelId(), THROTTLE_PER_10_MIN, Duration.ofMinutes(10))) {
             finish(r.id(), "SUPPRESSED", "Throttled: too many notifications for this channel");
             meters.counter("pulse.notifications", "result", "throttled").increment();
             return;

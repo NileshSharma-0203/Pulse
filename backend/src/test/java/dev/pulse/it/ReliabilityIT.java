@@ -328,6 +328,28 @@ class ReliabilityIT extends IntegrationTestSupport {
         }
     }
 
+    @Test @Order(15)
+    void alertsAreStillDeliveredWhileRedisIsDown_regression() throws Exception {
+        // Regression: the per-channel alert throttle failed closed, so a Redis outage marked alerts SUPPRESSED.
+        TARGET.stubFor(post("/hook-redis-down").willReturn(ok()));
+        UUID channel = UUID.fromString(call("POST", "/organizations/" + orgId + "/notification-channels", token, Map.of(
+                "channelType", "WEBHOOK", "channelName", "during-outage", "config", Map.of("url", "http://localhost:" + TARGET.port() + "/hook-redis-down")), 201).get("id").asText());
+        pause(REDIS);
+        try {
+            UUID delivery = jdbc.queryForObject("""
+                    INSERT INTO notification_deliveries (organization_id, channel_id, event_type, payload, idempotency_key)
+                    VALUES (?, ?, 'MONITOR_DOWN', ?::jsonb, ?) RETURNING id""", UUID.class, orgId, channel,
+                    "{\"event\":\"MONITOR_DOWN\",\"title\":\"API is down\",\"message\":\"during a Redis outage\"}", "redis-outage-" + UUID.randomUUID());
+            rabbit.convertAndSend(Queues.EXCHANGE, Queues.RK_NOTIFICATION, new dev.pulse.messaging.Messages.NotificationTask(delivery, 1));
+            await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
+                    assertThat(jdbc.queryForObject("SELECT delivery_status FROM notification_deliveries WHERE id = ?", String.class, delivery))
+                            .isEqualTo("DELIVERED"));
+            assertThat(TARGET.findAll(postRequestedFor(urlEqualTo("/hook-redis-down")))).hasSize(1);
+        } finally {
+            unpause(REDIS);
+        }
+    }
+
     /** PlatformControls caches switches for 5 s per instance; set() clears the local cache. */
     static final class PlatformControlsTtl {
         static final long MS = 100;

@@ -42,4 +42,21 @@ public class RateLimiter {
             return failOpen;
         }
     }
+
+    /**
+     * For courtesy limits where delivering beats limiting, i.e. per-channel alert throttling: when Redis cannot
+     * decide, allow. A Redis outage during an incident must not silently drop the alerts it is meant to pace.
+     * Never use this for security limits (login, registration, checks against third parties).
+     */
+    public boolean tryAcquireCourtesy(String bucket, int limit, Duration window) {
+        if (limit <= 0 || window.toMillis() <= 0) throw new IllegalArgumentException("Invalid rate limit");
+        String key = "rl:" + bucket + ":" + (System.currentTimeMillis() / window.toMillis());
+        try {
+            Long count = redis.execute(ACQUIRE, List.of(key), Long.toString(window.plusSeconds(1).toMillis()));
+            return count != null && count <= limit;
+        } catch (Exception e) {
+            log.warn("Rate limiter unavailable for courtesy limit {}: allowing", bucket.replaceAll(":.*", ":*"));
+            return true;
+        }
+    }
 }

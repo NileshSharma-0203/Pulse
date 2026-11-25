@@ -37,6 +37,18 @@ class RateLimiterTest {
         assertThat(limiter.tryAcquire("monitor-destination:example.com", 2, window)).isFalse();
     }
 
+    @Test void courtesyLimitsStillLimitButAllowWhenRedisIsDown_regression() {
+        // Regression: alert throttling used the fail-closed path, so a Redis outage marked alerts SUPPRESSED.
+        when(redis.execute(any(RedisScript.class), anyList(), anyString())).thenReturn(1L, 2L, 3L);
+        assertThat(limiter.tryAcquireCourtesy("notify:c", 2, window)).isTrue();
+        assertThat(limiter.tryAcquireCourtesy("notify:c", 2, window)).isTrue();
+        assertThat(limiter.tryAcquireCourtesy("notify:c", 2, window)).as("limit still enforced").isFalse();
+        reset(redis);
+        when(redis.execute(any(RedisScript.class), anyList(), anyString())).thenThrow(new IllegalStateException("redis down"));
+        assertThat(limiter.tryAcquireCourtesy("notify:c", 2, window)).isTrue();
+        assertThatThrownBy(() -> limiter.tryAcquireCourtesy("x", 0, window)).isInstanceOf(IllegalArgumentException.class);
+    }
+
     @Test void rejectsInvalidLimits() {
         assertThatThrownBy(() -> limiter.tryAcquire("x", 0, window)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> limiter.tryAcquire("x", 1, Duration.ZERO)).isInstanceOf(IllegalArgumentException.class);

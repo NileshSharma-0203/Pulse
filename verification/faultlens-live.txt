@@ -1,0 +1,27 @@
+# FaultLens live response 2026-11-25T06:03:41Z: seeded 'Main site' monitor (https://example.com/, unreachable from the sandbox)
+{
+    "experimental": true,
+    "from": "2026-11-25T00:32:39.972577Z",
+    "to": "2026-11-25T06:02:50.838186Z",
+    "checks": 72,
+    "failures": 72,
+    "findings": [
+        {
+            "kind": "FAILURE_LOCATION",
+            "phase": "DNS",
+            "title": "Failures happen at DNS resolution",
+            "detail": "The hostname could not be resolved. Check the DNS records, the registrar and the authoritative name servers.",
+            "confidence": "HIGH",
+            "evidence": {
+                "failures": 72,
+                "failuresByPhase": {
+                    "DNS": 72
+                },
+                "lastFailureAt": "2026-11-25T06:02:50.838186Z"
+            }
+        }
+    ],
+    "method": "Rule-based (no machine learning): failures grouped by error phase; latency phases compared between the last hour and the rest of the window (flagged at >= 2x and >= 50 ms); intermittency from success/failure alternation. Confidence reflects sample size only."
+}
+
+# same request without a token: HTTP 401

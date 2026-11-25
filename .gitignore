@@ -34,3 +34,4 @@ backups/
 
 infrastructure/deployment/redis/redis.conf
 .deploy/
+dist/

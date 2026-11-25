@@ -1,7 +1,7 @@
 # Pulse developer commands. Every target is a thin wrapper around scripts/ (usable without make).
 # None of them deletes volumes or data.
 .PHONY: help setup dev stop status logs test test-backend test-frontend e2e coverage security build verify \
-        backup restore-verify upgrade-rabbitmq prod-preflight prod-deploy prod-rollback fmt tf-validate bench
+        backup restore-verify upgrade-rabbitmq prod-preflight prod-deploy prod-rollback fmt tf-validate bench release
 
 help:            ## list targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | expand -t 20
@@ -56,3 +56,6 @@ fmt:
 tf-validate:     ## terraform fmt -check + validate (no cloud access needed)
 	terraform fmt -check -recursive infrastructure/terraform
 	for d in bootstrap environments/staging environments/production; do (cd infrastructure/terraform/$$d && terraform init -backend=false -input=false >/dev/null && terraform validate); done
+
+release:         ## build dist/<name>.zip from committed files (+ history bundle, sha256)
+	scripts/package-release.sh pulse-v$(or $(VERSION),1.0.0)-deployment-candidate

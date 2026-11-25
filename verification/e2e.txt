@@ -1,0 +1,9 @@
+# Playwright E2E 2026-11-25T06:03:09Z against docker compose stack, images 1.0.0 (sandbox linux/amd64, Chromium 1243)
+
+Running 3 tests using 1 worker
+
+  ✓  1 [chromium] › e2e/journey.spec.ts:27:5 › register, verify, create org and monitor, see first check (12.2s)
+  ✓  2 [chromium] › e2e/journey.spec.ts:84:5 › public status page 404s for unknown slug (360ms)
+  ✓  3 [chromium] › e2e/journey.spec.ts:127:5 › two-factor: enrol with QR secret, sign in with TOTP, then with a single-use recovery code (8.2s)
+
+  3 passed (22.2s)
