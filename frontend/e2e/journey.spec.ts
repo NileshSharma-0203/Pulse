@@ -161,6 +161,8 @@ test("two-factor: enrol with QR secret, sign in with TOTP, then with a single-us
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page.getByRole("heading", { name: "Reliability overview" })).toBeVisible();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  // Wait for sign-out to finish; otherwise a slow runner loads /login while the old session is still valid.
+  await expect(page).toHaveURL(/\/login/);
 
   // Recovery code works exactly once.
   for (const expectOk of [true, false]) {
@@ -171,6 +173,7 @@ test("two-factor: enrol with QR secret, sign in with TOTP, then with a single-us
     if (expectOk) {
       await expect(page.getByRole("heading", { name: "Reliability overview" })).toBeVisible();
       await page.getByRole("button", { name: "Sign out", exact: true }).click();
+      await expect(page).toHaveURL(/\/login/);
     } else {
       await expect(page.getByText("That code is not valid")).toBeVisible();
     }
