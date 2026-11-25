@@ -71,7 +71,7 @@ Pulse is running:  App http://localhost:3000 · Mail http://localhost:8025 · AP
 make verify                     # health, one image across roles, non-root, read-only FS, ports
 make backup && make restore-verify
 make stop                       # free memory before the test suite (volumes are kept)
-make test-backend               # ~10 min: 221 unit + 41 integration tests (Testcontainers), coverage summary
+make test-backend               # ~10 min: 223 unit + 41 integration tests (Testcontainers), coverage summary
 make test-frontend              # lint, typecheck, 30 unit tests, production build
 make dev && (cd frontend && npx playwright install chromium) && make e2e    # 3 browser journeys incl. full 2FA
 make security                   # Trivy (images, config, secrets, SBOM), npm audit, OWASP (set NVD_API_KEY to speed it up)

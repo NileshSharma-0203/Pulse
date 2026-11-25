@@ -97,13 +97,13 @@ jobs:
           docker buildx build --load -t pulse-server:ci backend
           docker buildx build --load -t pulse-frontend:ci frontend
           docker build -t pulse-postgres:ci infrastructure/docker/postgres
-      - name: Trivy (fail on HIGH/CRITICAL; exceptions only via documented .trivyignore)
+      - name: Trivy (fail on HIGH/CRITICAL; exceptions only via documented .trivyignore.yaml)
         uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # v0.33.1
-        with: { scan-type: image, image-ref: "pulse-server:ci", severity: "HIGH,CRITICAL", exit-code: "1", trivyignores: .trivyignore, version: "v0.67.2" }
+        with: { scan-type: image, image-ref: "pulse-server:ci", severity: "HIGH,CRITICAL", exit-code: "1", trivyignores: .trivyignore.yaml, version: "v0.67.2" }
       - uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # v0.33.1
-        with: { scan-type: image, image-ref: "pulse-frontend:ci", severity: "HIGH,CRITICAL", exit-code: "1", trivyignores: .trivyignore, version: "v0.67.2" }
+        with: { scan-type: image, image-ref: "pulse-frontend:ci", severity: "HIGH,CRITICAL", exit-code: "1", trivyignores: .trivyignore.yaml, version: "v0.67.2" }
       - uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # v0.33.1
-        with: { scan-type: image, image-ref: "pulse-postgres:ci", severity: "HIGH,CRITICAL", exit-code: "1", trivyignores: .trivyignore, version: "v0.67.2" }
+        with: { scan-type: image, image-ref: "pulse-postgres:ci", severity: "HIGH,CRITICAL", exit-code: "1", trivyignores: .trivyignore.yaml, version: "v0.67.2" }
       - name: IaC misconfiguration scan (Dockerfiles, compose, Terraform)
         uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # v0.33.1
         with: { scan-type: config, scan-ref: ".", severity: "HIGH,CRITICAL", exit-code: "0", version: "v0.67.2" }

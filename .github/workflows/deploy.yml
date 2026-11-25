@@ -60,7 +60,7 @@ jobs:
         with:
           image-ref: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_BACKEND }}:${{ github.sha }}
           severity: HIGH,CRITICAL
-          trivyignores: .trivyignore
+          trivyignores: .trivyignore.yaml
           version: v0.67.2
           exit-code: "1"
 

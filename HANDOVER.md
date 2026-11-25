@@ -36,10 +36,10 @@ DLQs. The **api** serves REST plus SSE to the Next.js frontend. Delivery is at l
 ## Known gaps (prioritised)
 1. API p95 during a 3,000-check burst on a 4-vCPU host was 0.7–1.4 s (idle 13 ms). Re-measure on production-like hardware.
 2. Not deployed anywhere real; Terraform never applied.
-3. Coverage: critical-path branches 81%, overall about 56% (maintenance, org management and status pages are thinner).
+3. Coverage: critical-path branches 81.1%, overall 57.8% (lines 72.3%) (maintenance, org management and status pages are thinner).
 4. No bulk re-encryption job; no nonce-based CSP; single monitoring region; no external penetration test.
-5. Prometheus and Grafana images still contain upstream Go-library HIGH findings with no fixed release; they are optional and
-   bound to localhost (`docs/security/security-audit.md`).
+5. Caddy 2.11.9 has 2 HIGH findings with no fixed release: path-scoped exceptions expire 2026-12-25, so re-check then.
+   Prometheus and Grafana (optional, localhost-only) still have upstream Go-library findings (`docs/security/security-audit.md`).
 
 ## Contacts and access
 No cloud accounts, domains, registries or paid services were used or created. Nothing was pushed to a public repository.

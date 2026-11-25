@@ -27,13 +27,13 @@ Built on the clean Spring Boot 4 baseline (`baseline-clean-source`). Evidence fo
 **Operations**
 - Hardened dev and production Compose files (non-root, read-only, no-new-privileges, cap-drop, limits, segmented networks, Caddy TLS), stable project names.
 - Scripts: setup, build, preflight, verify-deployment, backup, restore (verify/live), deploy, rollback, DB password rotation, RabbitMQ upgrade, security scan, benchmarks; portable to macOS bash 3.2.
-- Infrastructure images remediated (Postgres without gosu, Mailpit 1.29, busybox test target, RabbitMQ 4.2, current otel/Prometheus/Grafana).
+- Infrastructure images remediated (Postgres without gosu, Mailpit 1.34, busybox test target, RabbitMQ 4.2, current otel/Prometheus/Grafana).
 - Prometheus alert rules and runbooks; OTLP trace export verified; OTLP metric push made opt-in.
 - CI: actions pinned by SHA, gitleaks over full history, OWASP + npm audit, multi-arch builds, Trivy image/config/SBOM, Compose E2E. Deploy workflow inert by default.
 - Terraform: Amazon MQ engine version as a variable, per-role pools with a documented connection budget; fmt/validate clean.
 
 **Tests**
-- 221 backend unit tests and 41 integration tests (including 16 fault-injection and 11 security scenarios), 30 frontend unit tests, 3 Playwright journeys. Critical-path branch coverage 81%.
+- 223 backend unit tests and 41 integration tests (including 16 fault-injection and 11 security scenarios), 30 frontend unit tests, 3 Playwright journeys. Critical-path branch coverage 81.1%.
 
 ## Release candidate 2 — 2026-11-24
 - Cross-origin monitor redirect protection, stricter destination checks and bounded webhook delivery.

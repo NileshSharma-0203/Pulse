@@ -20,6 +20,7 @@ Status values: **Implemented and verified** · **Implemented but unverified** ·
 | Runtime hardening (read-only FS, no-new-privileges, cap-drop ALL, limits, loopback-only ports) | Implemented and verified | `verification/verify-deployment.txt` |
 | Network segmentation (data / web / egress / mail; data internal in prod) | Implemented and verified (dev) / Implemented but unverified (prod host) | E2E monitor reached the target only via `egress`; `docker compose -f docker-compose.prod.yml config` |
 | Infrastructure image CVE remediation (Postgres without gosu, RabbitMQ 4.2, Mailpit 1.29, busybox target, current otel/Prometheus/Grafana) | Implemented and verified | `docs/security/security-audit.md` scan table |
+| Caddy (prod TLS edge) image findings | Partially implemented | 2 HIGH in the newest Caddy (2.11.9): two path-scoped exceptions **expiring 2026-12-25** in `.trivyignore.yaml`, justified in `docs/security/security-audit.md` |
 | `apk upgrade` in hardened images | Implemented but unverified | Alpine CDN blocked in the sandbox; built with `APK_UPGRADE=false`. One fixable libxml2 HIGH remains until rebuilt with the default |
 
 ## 2. Configuration, secrets and deployment
@@ -72,9 +73,9 @@ Status values: **Implemented and verified** · **Implemented but unverified** ·
 ## 5. Tests and coverage
 | Item | Status | Evidence |
 |---|---|---|
-| Backend unit + integration suite green | Implemented and verified | `TEST_REPORT.md` |
-| ≥ 80% branch coverage on critical code | Implemented and verified | Critical aggregate in `TEST_REPORT.md` |
-| Overall coverage ≥ 80% | Partially implemented | Overall in `TEST_REPORT.md` (maintenance, org and status-page code is thinner) |
+| Backend unit + integration suite green | Implemented and verified | 223 unit + 41 integration, 0 failures (`TEST_REPORT.md`) |
+| ≥ 80% branch coverage on critical code | Implemented and verified | 81.1% (737/909 branches), `TEST_REPORT.md` |
+| Overall coverage ≥ 80% | Partially implemented | 72.3% lines / 57.8% branches (`TEST_REPORT.md`) |
 | Frontend lint, types, unit tests, build | Implemented and verified | `TEST_REPORT.md` |
 | Browser E2E against Docker Compose | Implemented and verified | `verification/e2e.txt` (3 passed) |
 
@@ -124,7 +125,8 @@ Status values: **Implemented and verified** · **Implemented but unverified** ·
 | Stripe billing, multi-region, private agents | Not implemented | Out of scope by instruction |
 
 ## Blocking before public launch
-1. Run the Mac verification pass, including `make security` with `APK_UPGRADE=true` (clears the libxml2 finding).
+1. Run the Mac verification pass, including `make security` with `APK_UPGRADE=true` (expected to clear the libxml2 finding) and a full OWASP run.
+1. Re-check Caddy before 2026-12-25, when the scan exceptions expire.
 2. Real host or staging deployment with domain, SMTP and OAuth; then the deploy, rollback and whole-host DR drills.
 3. Re-measure API latency under load on production-like hardware.
 4. Rotate every credential that has ever been shared; store `ENCRYPTION_KEY` offline.

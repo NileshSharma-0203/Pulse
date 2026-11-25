@@ -1,0 +1,16 @@
+# Trivy exception policy (used by scripts/security-scan.sh and CI). Every entry MUST have: the exact ID,
+# a path/package scope, an expiry date (<= 30 days), and a statement. Expired entries stop applying
+# automatically, so the gate fails again and forces a re-check. Never add broad or permanent ignores.
+vulnerabilities:
+  - id: CVE-2026-78661
+    paths: ["usr/bin/caddy"]
+    expired_at: 2026-12-25
+    statement: >-
+      golang.org/x/net v0.60.0 compiled into caddy 2.11.9 (newest release, pinned by digest, 2026-11-25).
+      Fixed in x/net 0.62.0 but not yet in any Caddy release. Re-check for caddy > 2.11.9 and remove this entry.
+  - id: CVE-2026-116587
+    paths: ["usr/bin/caddy"]
+    expired_at: 2026-12-25
+    statement: >-
+      github.com/go-jose/go-jose/v3 v3.0.5 in caddy 2.11.9; no fixed version published (2026-11-25).
+      Re-check upstream; remove when caddy ships a fixed go-jose.

@@ -1,4 +1,4 @@
-# scripts/verify-deployment.sh  2026-11-25T00:38:44Z  (sandbox, linux/amd64, release images 1.0.0-rc on a database migrated from the clean baseline)
+# scripts/verify-deployment.sh 2026-11-25T06:19:37Z (sandbox linux/amd64; final images pulse-server/pulse-frontend 1.0.0 on a database migrated from the clean baseline)
 ==> Container health
   ok   pulseupg-api-1 (running healthy)
   ok   pulseupg-e2e-target-1 (running healthy)
@@ -12,7 +12,7 @@
   ok   pulseupg-scheduler-1 (running healthy)
   ok   pulseupg-worker-1 (running healthy)
 ==> Backend roles share one image
-  ok   all backend roles run afdc9245d6c5
+  ok   all backend roles run cfb32f414a53
 ==> Runtime hardening
   ok   api runs as uid 100
   ok   api read-only root filesystem

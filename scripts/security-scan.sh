@@ -17,10 +17,10 @@ DEV_IMAGES=(pulse-mailpit:dev pulse-e2e-target:local)
 for img in "${PROD_IMAGES[@]}" "${DEV_IMAGES[@]}"; do
   f=$(echo "$img" | sed 's|.*/||; s|[:@]|_|g' | cut -c1-60)
   log "trivy image $img"
-  "${T[@]}" image --scanners vuln,secret --severity HIGH,CRITICAL --ignorefile "$(S)/.trivyignore" -f table -o "$(O)/$f.txt" "$img" || true
+  "${T[@]}" image --scanners vuln,secret --severity HIGH,CRITICAL --ignorefile "$(S)/.trivyignore.yaml" -f table -o "$(O)/$f.txt" "$img" || true
   "${T[@]}" image --format cyclonedx -o "$(O)/$f.sbom.cdx.json" "$img" >/dev/null 2>&1 || warn "SBOM failed for $img"
   if [[ " ${PROD_IMAGES[*]} " == *" $img "* ]]; then
-    "${T[@]}" image --scanners vuln --severity HIGH,CRITICAL --ignorefile "$(S)/.trivyignore" --exit-code 1 -q "$img" >/dev/null || { warn "unexcepted HIGH/CRITICAL in production image $img"; fail=1; }
+    "${T[@]}" image --scanners vuln --severity HIGH,CRITICAL --ignorefile "$(S)/.trivyignore.yaml" --exit-code 1 -q "$img" >/dev/null || { warn "unexcepted HIGH/CRITICAL in production image $img"; fail=1; }
   fi
 done
 log "trivy config (Dockerfiles, compose, Terraform)"

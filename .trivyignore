@@ -1,2 +1,0 @@
-# Reviewed vulnerability exceptions for scripts/security-scan.sh. Every entry needs: CVE, image,
-# reason, reviewer, and an expiry date. Empty = no exceptions (current state).

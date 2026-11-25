@@ -1,0 +1,16 @@
+# Trivy 0.67.2, HIGH/CRITICAL, 2026-11-25T06:14:46Z. Vulnerability DB updated 2026-11-24T19:04Z; Java DB 2026-11-25T00:58Z.
+# Counts BEFORE exceptions (.trivyignore.yaml). Sandbox build used APK_UPGRADE=false (Alpine CDN blocked).
+pulse-server:1.0.0	HIGH=0	CRITICAL=0	fixable=0	pkgs={}
+pulse-frontend:1.0.0	HIGH=0	CRITICAL=0	fixable=0	pkgs={}
+pulse-postgres:16-hardened	HIGH=1	CRITICAL=0	fixable=1	pkgs={'libxml2': 1}
+pulse-mailpit:dev	HIGH=0	CRITICAL=0	fixable=0	pkgs={}
+pulse-e2e-target:local	HIGH=0	CRITICAL=0	fixable=0	pkgs={}
+docker.io/library/redis:7-alpine	HIGH=0	CRITICAL=0	fixable=0	pkgs={}
+docker.io/library/rabbitmq:4.2-management-alpine	HIGH=0	CRITICAL=0	fixable=0	pkgs={}
+mirror.gcr.io/library/caddy:2-alpine	HIGH=2	CRITICAL=0	fixable=1	pkgs={'github.com/go-jose/go-jose/v3': 1, 'golang.org/x/net': 1}
+docker.io/otel/opentelemetry-collector:0.165.0	HIGH=0	CRITICAL=0	fixable=0	pkgs={}
+docker.io/prom/prometheus:v3.16.0	HIGH=2	CRITICAL=0	fixable=2	pkgs={'golang.org/x/net': 2}
+docker.io/grafana/grafana:13.3.2	HIGH=15	CRITICAL=0	fixable=15	pkgs={'golang.org/x/net': 9, 'stdlib': 4, 'github.com/grafana/tempo': 2}
+
+# caddy with .trivyignore.yaml (2 scoped, expiring exceptions): trivy --exit-code 1 -> exit 0
+# prometheus with the same file still reports 2 (exceptions are path-scoped to usr/bin/caddy)
